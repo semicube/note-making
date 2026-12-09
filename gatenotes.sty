@@ -1,0 +1,327 @@
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{tabularx}
+
+\usepackage{lmodern}
+\usepackage[fontsize=7.65pt]{scrextend}
+
+\usepackage[margin=0.6in]{geometry}
+\setlength{\parindent}{0pt}
+
+\usepackage[scaled=0.9]{tgheros}
+\usepackage[scaled=0.9]{beramono}
+\renewcommand{\familydefault}{\sfdefault}
+
+\usepackage{microtype}
+\setlength{\emergencystretch}{1em}
+
+\usepackage{graphicx}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{float}
+
+\usepackage{caption}
+\captionsetup[figure]{labelfont=bf, labelsep=quad}
+\captionsetup[table]{labelfont=bf, labelsep=quad}
+
+\newcounter{modnum}
+\renewcommand{\thefigure}{\arabic{modnum}.\arabic{figure}}
+\renewcommand{\thetable}{\arabic{modnum}.\arabic{table}}
+\renewcommand{\theequation}{\arabic{modnum}.\arabic{equation}}
+
+\usepackage{amsmath} % For \text{...} inside math mode
+\usepackage{amssymb} % For \checkmark
+
+\usepackage{enumitem}
+\setlist[1]{itemsep=4pt, topsep=2pt, parsep=0pt}
+
+\usepackage{listings}
+\lstset{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  keywordstyle=\color{blue},
+  commentstyle=\color{black!50}\itshape,
+}
+
+\lstdefinestyle{gatecode}{
+  language=C,
+  basicstyle=\linespread{1}\ttfamily,
+  keywordstyle=\bfseries\color{black},
+  directivestyle=\bfseries\color{black},
+  stringstyle={},
+  commentstyle=\color{gray},
+  morecomment=[l]{//},
+  morecomment=[s]{/*}{*/},
+  morekeywords={bool, boolean, true, false, TRUE, FALSE, NULL},
+  showstringspaces=false,
+  columns=fullflexible,
+  keepspaces=true,
+  breaklines=true,
+  frame=lines,
+  framerule=0.8pt,
+  framesep=0pt,             % <-- must be 0pt so bottom can be smaller than top
+  framextopmargin=8pt,      % <-- top gap
+  framexbottommargin=0pt,   % <-- try 0pt first to verify, then tune (e.g., 3pt–5pt)
+  xleftmargin=0.12\linewidth,
+  xrightmargin=0.12\linewidth,
+  framexleftmargin=24pt,    % <-- 16pt + old 8pt framesep
+  framexrightmargin=24pt,   % <-- 16pt + old 8pt framesep
+  escapeinside={(*@}{@*)},
+  mathescape=true,
+  belowskip=4pt,
+}
+
+\lstdefinestyle{gateasm}{
+  showstringspaces=false,
+  basicstyle=\ttfamily,
+  commentstyle=\color{gray!90}\itshape,
+  morecomment=[l];,               % Treats ';' as a line comment
+  morecomment=[l]{//},            % Also supports '//' just in case
+  keywordstyle=\bfseries\color{black},
+  keywords={%
+    % Stack & Data Movement
+    PUSH, POP, MOV, LD, ST, LOAD, STORE,
+    % Arithmetic & Logic
+    ADD, SUB, MUL, DIV, INC, DEC, SHL, SHR, XOR, AND, OR,
+    % Comparison & Control Flow
+    CMP, JMP, GOTO, BLT, BGT, BEQ, BNE, BLE, BGE, RET, RETURN
+  },
+  sensitive=false,                % Case-insensitive: handles both 'PUSH' and 'push'
+  frame=none,                     % Handled by tcolorbox
+  escapeinside={(*@}{@*)},
+  mathescape=true
+}
+
+\usepackage{titlesec}
+\titleformat*{\section}{\bfseries\sffamily\Large}
+\titleformat*{\subsection}{\bfseries\sffamily\large}
+\titleformat*{\subsubsection}{\bfseries\sffamily\large}
+
+\titlespacing*{\section}{0pt}{10pt plus 2pt minus 1pt}{6pt plus 1pt}
+\titlespacing*{\subsection}{0pt}{8pt plus 1.5pt minus 1pt}{3pt plus 1pt}
+\titlespacing*{\subsubsection}{0pt}{5pt plus 1pt}{2pt plus 0.5pt}
+
+\usepackage[most]{tcolorbox} % 'most' already pulls in skins + breakable
+\usepackage{xparse} % explicit: needed for \NewCommandCopy below
+
+\usepackage{hyperref}
+
+% Globally force \text{...} to use a serif font
+\NewCommandCopy{\oldtext}{\text}
+\RenewDocumentCommand{\text}{m}{\oldtext{\rmfamily #1}}
+
+\tcbset{
+  middle=0.5mm,
+  % Shared base style for the four "gate*" note boxes
+  gatebox/.style={
+    enhanced,
+    breakable,
+    left skip=30pt,
+    boxrule=0.8pt,
+    titlerule=0pt,
+    coltitle=black,
+    fonttitle=\sffamily\bfseries,
+    toptitle=1mm,
+    bottomtitle=1mm,
+    lefttitle=18pt,
+    before upper={\setlength{\parskip}{3.5pt}\setlength{\parindent}{0pt}},
+  },
+}
+
+\NewDocumentEnvironment{concept}{g}{%
+  \IfNoValueTF{#1}
+    {% no title
+      \tcolorbox[
+        sharp corners,
+        colback=white,
+        colframe=black!15,
+        enhanced,
+        boxrule=0.1mm,
+        top=3mm,
+        breakable,
+        segmentation style={solid, black!15, line width=0.2mm},
+        before upper={\setlength{\parskip}{3.5pt}\setlength{\parindent}{0pt}},
+      ]%
+    }
+    {% with title
+      \tcolorbox[
+        sharp corners,
+        colback=white,
+        colframe=black!15,
+        colbacktitle=black!8!white,
+        coltitle=black,
+        fonttitle=\bfseries,
+        title={#1},
+        enhanced,
+        attach boxed title to top left={yshift=-3mm, xshift=0mm},
+        boxed title style={colframe=black, sharp corners},
+        boxrule=0.1mm,
+        top=5mm,
+        breakable,
+        segmentation style={solid, black!15, line width=0.2mm},
+        before upper={\setlength{\parskip}{3.5pt}\setlength{\parindent}{0pt}},
+      ]%
+    }%
+}{%
+  \endtcolorbox
+}
+
+\definecolor{tipframe}{RGB}{18, 98, 63}
+\definecolor{tipback}{RGB}{246, 251, 248}
+
+\newtcolorbox{gatetip}{
+  gatebox,
+  sharp corners,
+  colframe=tipframe!20,
+  boxrule=0.4pt,
+  colback=tipback!50,
+  title={\textsc{Gate Tip / Trick}},
+  title style={left color=tipframe!15!white, right color=tcbcolback},
+  overlay unbroken and first={
+    \coordinate (badge) at ([yshift=-9pt]frame.north west);
+    \filldraw[
+      fill=tipframe,
+      draw=white,
+      line width=1.5pt,
+      rotate around={25:(badge)}
+    ]
+      (badge) ellipse [x radius=16.5pt, y radius=14.5pt];
+    \draw[white, line width=2.2pt, line cap=round, line join=round]
+      ([shift={(-4.2pt, 0.2pt)}]badge) --
+      ([shift={(-1.2pt, -2.6pt)}]badge) --
+      ([shift={(4.2pt, 3.2pt)}]badge);
+  },
+}
+
+\definecolor{trapframe}{RGB}{160, 32, 32}
+\definecolor{trapback}{RGB}{253, 248, 248}
+
+\newtcolorbox{gatetrap}{
+  gatebox,
+  sharp corners,
+  colframe=trapframe!20,
+  boxrule=0.4pt,
+  colback=trapback!50,
+  title={\textsc{Gate Trap}},
+  title style={left color=trapframe!15!white, right color=tcbcolback},
+  overlay unbroken and first={
+    \coordinate (badge) at ([yshift=-9pt]frame.north west);
+    \filldraw[
+      fill=trapframe,
+      draw=white,
+      line width=1.5pt,
+      line join=round,
+      rounded corners=5pt
+    ]
+      ([shift={(0pt, 17pt)}]badge) --
+      ([shift={(17.5pt, -15.5pt)}]badge) --
+      ([shift={(-18.5pt, -12.5pt)}]badge) -- cycle;
+    \draw[white, line width=2.4pt, line cap=round]
+      ([shift={(0pt, 4pt)}]badge) --
+      ([shift={(0pt, -2pt)}]badge);
+    \fill[white] ([shift={(0pt, -7pt)}]badge) circle (1.3pt);
+  },
+}
+
+\definecolor{algoframe}{RGB}{165, 100, 15}
+\definecolor{algoback}{RGB}{254, 251, 244}
+
+\newtcolorbox{gatealgo}[2][]{
+  gatebox,
+  sharp corners,
+  colframe=algoframe!20,
+  boxrule=0.4pt,
+  colback=algoback!50,
+  title={\textsc{Algorithm:\ }#2},
+  title style={left color=algoframe!15!white, right color=tcbcolback},
+  overlay unbroken and first={
+    \coordinate (badge) at ([yshift=-9pt]frame.north west);
+    \filldraw[
+      fill=algoframe,
+      draw=white,
+      line width=1.5pt,
+      line join=round,
+      rounded corners=4.5pt
+    ]
+      ([shift={(2pt, 17.5pt)}]badge) --
+      ([shift={(17.5pt, -2pt)}]badge) --
+      ([shift={(-2pt, -17.5pt)}]badge) --
+      ([shift={(-18.5pt, 2pt)}]badge) -- cycle;
+    \draw[white, line width=1.5pt, line cap=round, line join=round]
+      ([shift={(-3.5pt, 3.8pt)}]badge) --
+      ([shift={(-7.2pt, 0pt)}]badge) --
+      ([shift={(-3.5pt, -3.8pt)}]badge);
+    \draw[white, line width=1.5pt, line cap=round]
+      ([shift={(1pt, 4.2pt)}]badge) --
+      ([shift={(-1pt, -4.2pt)}]badge);
+    \draw[white, line width=1.5pt, line cap=round, line join=round]
+      ([shift={(3.5pt, 3.8pt)}]badge) --
+      ([shift={(7.2pt, 0pt)}]badge) --
+      ([shift={(3.5pt, -3.8pt)}]badge);
+  },
+  #1,
+}
+
+\definecolor{exampleframe}{RGB}{28, 30, 33}
+\definecolor{exampleback}{RGB}{249, 250, 251}
+
+\newtcolorbox{gateexample}[2][]{
+  gatebox,
+  sharp corners,
+  colframe=exampleframe!20,
+  boxrule=0.4pt,
+  colback=exampleback,
+  title={\textsc{Example:\ }#2},
+  title style={left color=exampleframe!20!white, right color=exampleback},
+  overlay unbroken and first={
+    \coordinate (badge) at ([yshift=-9pt]frame.north west);
+    \filldraw[
+      fill=exampleframe,
+      draw=white,
+      line width=1.5pt,
+      line join=round,
+      rounded corners=3.5pt
+    ]
+      ([shift={(2.5pt, 16.5pt)}]badge) --
+      ([shift={(16pt, 6.5pt)}]badge) --
+      ([shift={(13.5pt, -9.5pt)}]badge) --
+      ([shift={(-2.5pt, -16.5pt)}]badge) --
+      ([shift={(-16pt, -6.5pt)}]badge) --
+      ([shift={(-13.5pt, 9.5pt)}]badge) -- cycle;
+    \draw[white, line width=1.6pt]
+      ([shift={(-1.2pt, 1.2pt)}]badge) circle (4.8pt);
+    \draw[white, line width=2pt, line cap=round]
+      ([shift={(2.4pt, -2.4pt)}]badge) --
+      ([shift={(6.2pt, -6.2pt)}]badge);
+  },
+  #1,
+}
+
+\newcommand{\boxedformula}[1]{%
+  {\setlength{\topsep}{3pt}\setlength{\partopsep}{2pt}%
+  \begin{center}
+  \rmfamily\large
+  \setlength{\fboxsep}{7pt}%
+  \setlength{\fboxrule}{0.6pt}%
+  \fbox{$\displaystyle #1$}%
+  \end{center}}%
+}
+
+\newcommand{\module}[2]{%
+  \setcounter{modnum}{#1}%
+  \setcounter{figure}{0}%
+  \setcounter{table}{0}%
+  \setcounter{equation}{0}%
+  \par\vspace{1.5em}%
+  \phantomsection
+  \noindent{\huge\bfseries #2\par}%
+  \nopagebreak[4]%
+  \vspace{0.25cm}%
+  \hrule height 1.25pt\relax
+  \nopagebreak[4]%
+}

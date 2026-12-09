@@ -1,0 +1,564 @@
+\documentclass[8pt, a4paper]{extarticle}
+\usepackage{gatenotes}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes, calc, backgrounds, fit}
+
+\begin{document}
+
+	\module{1}{Module 1 --- Introduction to ML \& LLMs}
+	\begingroup\linespread{1.3}\selectfont\tableofcontents\endgroup
+
+	\vspace{1em}
+	\begin{concept}{Module Goal}
+		Build an accurate mental model of how classic Machine Learning differs from Generative AI, how raw text (and multimodal inputs) become tokens, and how modern Transformers train, align, reason, and execute at inference time.
+	\end{concept}
+
+	\newpage
+	\module{1}{Module 1 --- Introduction to ML \& LLMs}
+
+	% ==========================================================================
+	% SECTION 1: TRADITIONAL ML VS. GENAI
+	% ==========================================================================
+	\section{Traditional ML vs.\ GenAI}
+
+	\subsection{Learning Paradigms}
+
+	\begin{concept}{1. Supervised Learning}
+		\textbf{Core Setup:} Learns a mapping from labeled input--output pairs $(X \to y)$ by minimizing prediction error against ground-truth labels.
+		\begin{itemize}
+			\item \textbf{Classification:} Predicts a \textit{discrete} category or class probability (e.g., spam vs.\ not spam, benign vs.\ malignant).
+			\item \textbf{Regression:} Predicts a \textit{continuous} numerical value (e.g., house price, expected demand).
+		\end{itemize}
+
+		\tcbline
+
+		\textbf{Key Algorithms to Recognize:}
+		\begin{itemize}
+			\item Linear Regression (regression) and Logistic Regression (classification).
+			\item Decision Trees and Random Forests (bagged tree ensembles).
+			\item Gradient Boosted Decision Trees (\texttt{XGBoost}, \texttt{LightGBM}) --- the dominant workhorses for structured/tabular data.
+		\end{itemize}
+
+		\tcbline
+
+		\textbf{Concrete Examples:} Email spam detection, house price prediction, medical image triage.
+	\end{concept}
+
+	\begin{concept}{2. Unsupervised Learning \& The Bridge to LLMs}
+		\textbf{Core Setup:} Learns directly from \textit{unlabeled} data ($X$ only, no explicit $y$) to uncover hidden structure in the data distribution.
+		\begin{itemize}
+			\item \textbf{Clustering:} Grouping similar data points together (e.g., $k$-means customer segmentation).
+			\item \textbf{Dimensionality Reduction:} Compressing high-dimensional features into compact representations (e.g., PCA, UMAP).
+			\item \textbf{Anomaly Detection:} Flagging rare deviations from normal patterns (e.g., unusual network traffic).
+		\end{itemize}
+
+		\tcbline
+
+		\begin{gatetip}
+			\textbf{Bridge to LLMs --- Self-Supervised Learning:}
+			Instead of requiring expensive human-labeled datasets, modern LLMs use \textbf{self-supervised learning}: they manufacture their own supervision signals directly from raw unlabeled text by hiding the next token and training the model to predict it from all preceding tokens.
+		\end{gatetip}
+	\end{concept}
+
+	\begin{concept}{3. Reinforcement Learning (RL)}
+		\textbf{Core Setup:} An \textbf{agent} interacts with an \textbf{environment} over time, taking \textbf{actions} and receiving scalar \textbf{rewards/penalties} to update its \textbf{policy} $\pi(a \mid s)$ toward maximizing cumulative reward.
+
+		\vspace{4pt}
+		\begin{center}
+			\begin{tikzpicture}[
+				node distance=1.6cm and 2.2cm,
+				box/.style={draw=black!70, thick, rounded corners=2pt, minimum width=2.4cm, minimum height=0.8cm, align=center, fill=black!3, font=\sffamily\bfseries},
+				arr/.style={-{Stealth[length=2.2mm]}, thick, black!80}
+			]
+				\node[box] (agent) {Agent\\{\normalfont\scriptsize Policy $\pi(a \mid s)$}};
+				\node[box, right=3.2cm of agent] (env) {Environment\\{\normalfont\scriptsize State $s_t \to s_{t+1}$}};
+
+				\draw[arr] (agent.north east) to[bend left=22] node[above, font=\sffamily\scriptsize] {Action $a_t$} (env.north west);
+				\draw[arr] (env.south west) to[bend left=22] node[below, font=\sffamily\scriptsize] {Next State $s_{t+1}$ + Reward / Penalty $r_t$} (agent.south east);
+			\end{tikzpicture}
+		\end{center}
+
+		\tcbline
+
+		\textbf{Concrete Examples:} Game-playing agents (AlphaGo), robotic grasping, dynamic ad bidding.
+
+		\textbf{Bridge to LLMs:} RL re-enters the LLM lifecycle during \textbf{post-training alignment and reasoning} (RLHF, GRPO / RLVR; see Section~3.2), where the LLM is the agent, the generated tokens are actions, and human preferences or objective verifiers supply the reward.
+	\end{concept}
+
+	\begin{concept}{Summary Comparison of ML Learning Paradigms}
+		\renewcommand{\arraystretch}{1.25}
+		\begin{tabularx}{\linewidth}{@{} l l l X @{}}
+			\toprule
+			\textbf{Paradigm} & \textbf{Input Type} & \textbf{Feedback Signal} & \textbf{Concrete Example} \\
+			\midrule
+			\textbf{Supervised} & Labeled pairs $(X, y)$ & Direct error against ground-truth label $y$ & Predicting house prices or classifying spam emails \\
+			\textbf{Unsupervised} & Unlabeled data ($X$ only) & Intrinsic structure / reconstruction / density & Customer segmentation ($k$-means); network anomaly detection \\
+			\textbf{Reinforcement (RL)} & Environment states $s_t$ & Delayed scalar reward / penalty $r_t$ & AlphaGo selecting moves; LLM alignment via RLHF / RLVR \\
+			\bottomrule
+		\end{tabularx}
+	\end{concept}
+
+	\subsection{Model Types \& Lifecycle}
+
+	\begin{concept}{Discriminative vs.\ Generative Models}
+		\boxedformula{
+			\text{Discriminative: } P(y \mid x)
+			\qquad \text{vs.} \qquad
+			\text{Generative: } P(x) \text{ or } P(x, y)
+		}
+
+		\begin{itemize}
+			\item \textbf{Discriminative Models ($P(y \mid x)$):} Focus exclusively on learning the \textit{decision boundary} between classes to output a label, class probability, or score given input $x$. They cannot synthesize new realistic inputs. (Examples: Logistic Regression, Random Forests, XGBoost, fraud classifiers).
+			\item \textbf{Generative Models ($P(x)$ or $P(x, y)$):} Model the underlying data distribution itself so they can \textit{sample and synthesize} brand-new artifacts --- text, code, images, or audio. (Examples: GPT, Claude, Gemini, Llama, diffusion image models).
+		\end{itemize}
+	\end{concept}
+
+	\begin{concept}{Training vs.\ Inference}
+		\begin{itemize}
+			\item \textbf{Training (Offline):} Compute-intensive, iterative process running over large datasets. The model makes predictions, computes a \textbf{loss} against targets, and updates billions of weights via \textbf{backpropagation} and gradient descent. Measured in GPU-hours/weeks and total FLOPs.
+			\item \textbf{Inference (Online):} Model weights are \textbf{completely frozen}. The model executes forward passes on live user inputs, optimized for \textbf{latency}, \textbf{throughput}, and \textbf{cost per call}.
+		\end{itemize}
+
+		\tcbline
+
+		\begin{gatetrap}
+			\textbf{Common Beginner Misconception:} Chatting with an LLM or correcting it in a conversation does \textbf{not} update its weights. When an LLM ``remembers'' what you said three turns ago, it is only because the application resends the prior conversation history inside the prompt's \textbf{context window} on every inference call. Once a new session starts without that history, the model has no memory of it.
+		\end{gatetrap}
+	\end{concept}
+
+	\subsection{When Classic ML Wins}
+
+	\begin{concept}{Scenarios Favoring Classic ML Over LLMs}
+		LLMs are general-purpose reasoning and language engines, not universal replacements for classic ML. Classic ML (especially Gradient Boosted Trees like \texttt{XGBoost} and \texttt{LightGBM}) remains strictly superior when a problem involves:
+		\begin{enumerate}
+			\item \textbf{Tabular / Structured Data:} Relational database tables with numeric and categorical columns (timestamps, amounts, counts, ratios).
+			\item \textbf{Fixed, Deterministic, Calibrated Outputs:} Exact probabilities (e.g., $P(\text{default}) = 0.0342$) or strict risk scores that remain identical across runs.
+			\item \textbf{Ultra-Low Latency \& Low Cost:} Sub-millisecond to few-millisecond inference on commodity CPUs vs.\ hundreds of milliseconds to seconds on expensive GPUs.
+			\item \textbf{Regulatory Explainability:} Auditable feature attribution (e.g., \textbf{SHAP values} or feature importance) required by banking, healthcare, or insurance regulators.
+		\end{enumerate}
+
+		\tcbline
+
+		\textbf{Classic ML Strongholds:} Real-time credit card fraud scoring, credit underwriting, customer churn prediction, retail demand forecasting.
+
+		\tcbline
+
+		\renewcommand{\arraystretch}{1.25}
+		\begin{tabularx}{\linewidth}{@{} X X @{}}
+			\toprule
+			\textbf{When to Pick XGBoost (Classic ML)} & \textbf{When to Pick an LLM (GenAI)} \\
+			\midrule
+			Structured / tabular rows \& columns & Unstructured text, code, PDFs, images, or audio \\
+			Need $< 10\text{ ms}$ latency at high QPS on CPU & Latency of $0.5\text{--}10\text{ s}$ on GPU is acceptable \\
+			Need calibrated probabilities \& deterministic scores & Need open-ended synthesis, summarization, or reasoning \\
+			Abundant historical labeled tabular records exist & Zero-shot / few-shot flexibility across changing tasks \\
+			Regulators demand exact feature attributions (SHAP) & Natural-language explanations or tool-use workflows \\
+			\bottomrule
+		\end{tabularx}
+	\end{concept}
+
+	\begin{gateexample}{Checkpoint: Why NOT Use an LLM for Real-Time Credit Card Fraud Scoring?}
+		Suppose a payment processor must score $10{,}000$ card swipes per second with a strict $50\text{ ms}$ SLA:
+		\begin{enumerate}
+			\item \textbf{Latency:} An LLM takes hundreds of milliseconds to seconds to generate tokens, blowing past the $50\text{ ms}$ payment-terminal budget. A gradient-boosted tree scores a transaction in $< 1\text{ ms}$ on CPU.
+			\item \textbf{Cost:} Running GPU LLM inference on millions of daily swipes costs orders of magnitude more than CPU tree inference.
+			\item \textbf{Data Representation:} Fraud signals live in tabular numerical features (transaction velocity, merchant category code, distance from last swipe, amount z-score) --- exact domains where \texttt{XGBoost}/\texttt{LightGBM} outperform LLMs.
+			\item \textbf{Calibration \& Determinism:} Risk engines require tightly calibrated fraud probabilities to set exact decline thresholds, not stochastic text completions.
+			\item \textbf{Auditability:} If a customer or regulator asks why a card was declined, SHAP values provide exact mathematical attributions per feature; LLM rationales are post-hoc and non-auditable.
+		\end{enumerate}
+	\end{gateexample}
+
+	% ==========================================================================
+	% SECTION 2: TOKENS
+	% ==========================================================================
+	\section{Tokens}
+
+	\subsection{Tokenization Basics}
+
+	\begin{concept}{What a Token Is (and Why It Is Not a Word)}
+		Neural networks operate strictly on numbers, not raw characters. A \textbf{tokenizer} splits raw text into reusable chunks called \textbf{tokens} and maps each token to an integer ID in a fixed vocabulary $V$ (typically $32\text{K}\text{--}256\text{K}$ entries).
+
+		\begin{itemize}
+			\item \textbf{Subword Tokenization (\texttt{BPE}, \texttt{WordPiece}, \texttt{SentencePiece}):} Instead of storing every possible word (huge vocabulary, breaks on typos/new words) or single characters (very long sequences), subword algorithms keep common words intact and split rare or compound words into frequent subword pieces.
+		\end{itemize}
+
+		\tcbline
+
+		\textbf{English Estimation Heuristics:}
+		\boxedformula{
+			1 \text{ token} \approx \frac{3}{4} \text{ word} \approx 4 \text{ characters}
+			\qquad \implies \qquad
+			1 \text{ single-spaced page } (\sim 500 \text{ words}) \approx 650\text{--}700 \text{ tokens}
+		}
+
+		\tcbline
+
+		\textbf{Important Tokenization Edge Cases:}
+		\begin{itemize}
+			\item \textbf{Leading Spaces:} Most BPE tokenizers attach a leading space to the word (so \texttt{" apple"} and \texttt{"apple"} are different token IDs).
+			\item \textbf{Rare / Compound Words:} Split into multiple pieces (e.g., \texttt{"unbelievable"} $\to$ \texttt{["un", "believ", "able"]}).
+			\item \textbf{Numbers:} Multi-digit numbers are split inconsistently into 1--3 digit chunks depending on corpus frequency, complicating raw arithmetic.
+			\item \textbf{Code Indentation \& Punctuation:} Tabs, spaces, brackets, and JSON keys can inflate token counts rapidly.
+			\item \textbf{Emojis \& Non-English Scripts:} Multi-byte UTF-8 emojis and non-Latin scripts (e.g., Hindi/Devanagari, Arabic, CJK) often suffer $2\times\text{--}4\times$ \textbf{token inflation}, making them slower and costlier per sentence than English.
+		\end{itemize}
+
+		\tcbline
+
+		\begin{gatetrap}
+			\textbf{Why Character-Level Tasks Trip Up Subword Models:}
+			Ask an LLM ``How many \texttt{r}'s are in \texttt{strawberry}?'' and base subword models often fail. The model never sees individual letters \texttt{s-t-r-a-w-b-e-r-r-y}; it only sees opaque integer IDs such as \texttt{[496, 675, 15717]} (\texttt{["str", "aw", "berry"]}) and must infer internal spelling from memorized token associations rather than counting characters directly.
+		\end{gatetrap}
+	\end{concept}
+
+	\begin{gateexample}{Hands-On Tokenizer Inspection \& 3-Page Estimation}
+		\textbf{1. Observing Token Splits (in OpenAI \textit{Tiktokenizer} or Hugging Face \textit{Tokenizer Playground}):}
+		\begin{itemize}
+			\item \textbf{English prose:} \texttt{"Machine learning is fun."} $\to$ \texttt{["Machine", " learning", " is", " fun", "."]} (5 tokens; notice leading spaces).
+			\item \textbf{12-digit number:} \texttt{"123456789012"} $\to$ \texttt{["123", "456", "789", "012"]} (4 arbitrary 3-digit chunks, not place-value aligned).
+			\item \textbf{JSON / Python code:} \texttt{\{"id": 42, "ok": true\}} $\to$ braces, quotes, colons, and spaces each consume tokens quickly.
+			\item \textbf{Non-English sentence:} A 10-word sentence in a non-Latin script may expand to $30\text{--}50$ tokens due to byte-level fallback splits.
+		\end{itemize}
+
+		\tcbline
+
+		\textbf{2. Hand-Estimating a 3-Page Article:}
+		\begin{itemize}
+			\item Assume 3 single-spaced pages $\approx 3 \times 500 = 1{,}500$ words.
+			\item Applying the $\frac{4}{3}$ tokens-per-word heuristic:
+			{\large \[ 1{,}500 \text{ words} \times \frac{4}{3} \approx \mathbf{2{,}000 \text{ tokens}} \quad (\text{practical range: } 1{,}950\text{--}2{,}100 \text{ tokens}) \]}
+			\item Paste a real 3-page article into \textit{Tiktokenizer} to verify: plain English prose typically lands within $\pm 10\%$ of this estimate, whereas articles dense with URLs, tables, or code snippets will run higher.
+		\end{itemize}
+	\end{gateexample}
+
+	\subsection{Cost, Speed \& Context Window Limits}
+
+	\begin{concept}{Tokens as the Universal Billing \& Capacity Metric}
+		Every major LLM API bills and rate-limits in tokens:
+		\begin{itemize}
+			\item \textbf{Cost:} Priced per million tokens (\$/1M tokens), with separate tiers for \textbf{input} vs.\ \textbf{output} tokens (and cached input tokens).
+			\item \textbf{Latency --- Two Distinct Metrics:}
+			\begin{itemize}
+				\item \textbf{Time to First Token (TTFT):} Delay before the first output token appears --- primarily driven by \textbf{input length} (prefill work).
+				\item \textbf{Generation Speed (tokens/sec):} Streaming rate after the first token --- driven by \textbf{output length} and GPU memory bandwidth.
+			\end{itemize}
+			\item \textbf{Context Window Budget:} The maximum token capacity $L_{\max}$ shared by everything in a single request:
+			\boxedformula{
+				\underbrace{\text{System Prompt} + \text{Chat History} + \text{Retrieved Docs} + \text{Tool Outputs}}_{\text{Input (Prefill) Tokens}} + \underbrace{\text{Generated Reply}}_{\text{Output (Decode) Tokens}} \le L_{\max}
+			}
+		\end{itemize}
+
+		\tcbline
+
+		\textbf{Failure Modes When Approaching or Exceeding the Context Window:}
+		\begin{enumerate}
+			\item \textbf{Hard API Rejection:} Requests exceeding $L_{\max}$ immediately fail with an HTTP 400 context-length error.
+			\item \textbf{Silent Truncation:} Some chat interfaces quietly drop the earliest messages to fit $L_{\max}$, causing the model to ``forget'' initial instructions or constraints.
+			\item \textbf{Quality Degradation (``Lost in the Middle''):} Even within $L_{\max}$, retrieval accuracy degrades as context fills up --- models attend most reliably to information near the very start and very end of the prompt, often missing details buried in the middle.
+		\end{enumerate}
+	\end{concept}
+
+	\begin{concept}{Input Tokens (Prefill) vs.\ Output Tokens (Decode)}
+		\renewcommand{\arraystretch}{1.25}
+		\begin{tabularx}{\linewidth}{@{} l X X @{}}
+			\toprule
+			\textbf{Property} & \textbf{Input Tokens (Prefill Phase)} & \textbf{Output Tokens (Decode Phase)} \\
+			\midrule
+			\textbf{Execution} & Processed \textbf{in parallel} across all prompt tokens & Generated \textbf{sequentially}, strictly 1 token at a time \\
+			\textbf{Hardware Bottleneck} & Compute-bound (high GPU utilization via matrix--matrix ops) & Memory-bandwidth bound (must reload all weights per token) \\
+			\textbf{Speed \& Price} & Fast and cheaper per million tokens & Slower; typically \textbf{$3\times\text{--}5\times$ costlier} per million tokens \\
+			\bottomrule
+		\end{tabularx}
+
+		\tcbline
+
+		\begin{gatetip}
+			\textbf{Why Output Tokens Cost More (2-Sentence Summary):}
+			All input tokens are processed simultaneously in parallel during prefill, saturating GPU compute efficiently. Output tokens must be generated sequentially one by one --- requiring a full read of the model's weights from GPU memory for every single token --- which bottlenecks on memory bandwidth and makes decoding $3\times\text{--}5\times$ more expensive.
+		\end{gatetip}
+	\end{concept}
+
+	\subsection{Multimodal Tokens}
+
+	\begin{concept}{Native Multimodality in Shared Context Windows}
+		Modern frontier models are no longer text-only pipelines stitched to separate OCR or captioning models. They natively tokenize multiple modalities into the \textbf{same shared context window}:
+		\begin{itemize}
+			\item \textbf{Images:} Sliced into visual patches (or high-res tiles) and projected into token embeddings.
+			\item \textbf{PDFs, Audio \& Video:} Page renders, audio frames, and sampled video frames become sequences of multimodal tokens interleaved directly with text tokens.
+		\end{itemize}
+
+		\tcbline
+
+		\textbf{Budgeting Impact:} A single high-resolution image or scanned PDF page can consume \textbf{hundreds to $1{,}000+$ tokens} depending on resolution and tiling strategy. Uploading a 50-page scanned PDF can quickly consume $50{,}000+$ tokens of your context window and input bill.
+	\end{concept}
+
+	% ==========================================================================
+	% SECTION 3: LLM ARCHITECTURE
+	% ==========================================================================
+	\section{LLM Architecture}
+
+	\subsection{Neural Network \& Transformer Fundamentals}
+
+	\begin{concept}{Neural Network Basics}
+		\begin{itemize}
+			\item \textbf{Layers, Weights \& Biases:} A neural network stacks layers that transform an input vector $x$ via learned linear projections $Wx + b$.
+			\item \textbf{Non-Linear Activations:} Functions such as ReLU, GELU, or SiLU/SwiGLU are applied between layers. Without non-linearity, stacking 100 linear layers collapses mathematically into a single linear transformation and cannot learn complex patterns.
+			\item \textbf{Parameters (``7B'' vs.\ ``70B''):} The total count of learned floating-point weights and biases in the network.
+			\begin{itemize}
+				\item A \textbf{7B} model has $7 \times 10^9$ parameters ($\approx 14\text{ GB}$ VRAM in FP16/BF16 at 2 bytes/param).
+				\item A \textbf{70B} model has $70 \times 10^9$ parameters ($\approx 140\text{ GB}$ VRAM in FP16/BF16 --- requiring multi-GPU serving or quantization).
+			\end{itemize}
+		\end{itemize}
+	\end{concept}
+
+	\begin{concept}{The Transformer \& Self-Attention at a High Level}
+		Unlike older recurrent models (RNNs) that read text one word at a time and struggled to remember distant context, the \textbf{Transformer} processes all tokens in parallel using \textbf{Self-Attention} (``which words matter to which'').
+
+		\begin{itemize}
+			\item \textbf{What Self-Attention Solves:} Tracks pronoun resolution (e.g., ``The trophy didn't fit in the suitcase because \textit{it} was too big''), grammatical agreement, and long-range dependencies across thousands of tokens simultaneously.
+			\item \textbf{Conceptual Role of Query ($Q$), Key ($K$), and Value ($V$):} Every token projects into three learned vectors:
+			\begin{itemize}
+				\item \textbf{Query ($Q$):} \textit{``What information am I looking for?''}
+				\item \textbf{Key ($K$):} \textit{``What label/content do I advertise to other tokens?''}
+				\item \textbf{Value ($V$):} \textit{``What actual information do I pass along if selected?''}
+			\end{itemize}
+			Each token compares its $Q$ against every other token's $K$ to compute relevance weights, then forms a weighted blend of their $V$ vectors.
+			\item \textbf{Multi-Head Attention:} Instead of running one attention pass, the model runs many independent attention ``heads'' in parallel. Different heads naturally specialize --- one might track syntax, another coreference, another code-block matching.
+		\end{itemize}
+	\end{concept}
+
+	\begin{gatealgo}{Next-Token Prediction (Autoregressive Loop)}
+		At inference time, an LLM generates text by repeating a single loop until it emits a stop (\texttt{<EOS>}) token or hits the max-token limit:
+
+		\vspace{4pt}
+		\begin{center}
+			\begin{tikzpicture}[
+				node distance=0.55cm,
+				step/.style={draw=black!70, thick, rounded corners=2pt, minimum height=0.72cm, inner xsep=6pt, align=center, fill=white, font=\sffamily\scriptsize},
+				arr/.style={-{Stealth[length=2mm]}, thick, black!80}
+			]
+				\node[step] (in) {Token Sequence\\$t_1, \dots, t_k$};
+				\node[step, right=of in] (tf) {Transformer\\Forward Pass};
+				\node[step, right=of tf] (prob) {Vocab Probabilities\\$P(t_{k+1} \mid t_{1..k})$};
+				\node[step, right=of prob] (samp) {Sample 1 Token\\$t_{k+1}$};
+				\node[step, right=of samp] (stop) {Stop Token?\\{\normalfont Yes $\to$ Done}};
+
+				\draw[arr] (in) -- (tf);
+				\draw[arr] (tf) -- (prob);
+				\draw[arr] (prob) -- (samp);
+				\draw[arr] (samp) -- (stop);
+				\draw[arr] (stop.south) -- ++(0,-0.45) -| node[pos=0.25, below, font=\sffamily\scriptsize] {No: Append $t_{k+1}$ to sequence and repeat} (in.south);
+			\end{tikzpicture}
+		\end{center}
+
+		\tcbline
+
+		\begin{gatetip}
+			\textbf{Checkpoint: Why ``Just Predicting the Next Token'' Works So Well:}
+			Next-token prediction sounds deceptively simple, yet minimizing prediction error across trillions of diverse tokens forces deep compression. To accurately predict the next token in a legal brief, a Python function, a math proof, or a murder mystery, shallow word-level memorization is mathematically insufficient --- the network is forced to build internal representations of \textbf{syntax, world facts, causal logic, code semantics, and multi-step reasoning}.
+		\end{gatetip}
+	\end{gatealgo}
+
+	\subsection{Training \& Post-Training Pipeline}
+
+	\begin{gatealgo}{3-Stage LLM Training Pipeline + Modern Post-Training}
+		\begin{center}
+			\begin{tikzpicture}[
+				node distance=0.55cm and 0.65cm,
+				stage/.style={draw=black!75, thick, rounded corners=2pt, minimum width=3.1cm, minimum height=1.05cm, align=center, fill=white, font=\sffamily\scriptsize},
+				mod/.style={draw=tipframe, thick, dashed, rounded corners=2pt, minimum width=3.3cm, minimum height=0.85cm, align=center, fill=tipback!60, font=\sffamily\scriptsize},
+				arr/.style={-{Stealth[length=2mm]}, thick, black!80}
+			]
+				\node[stage] (s1) {\textbf{1. Pre-Training}\\Self-supervised NTP\\on trillions of tokens\\$\to$ \textit{Base Model}};
+				\node[stage, right=of s1] (s2) {\textbf{2. Instruction Tuning (SFT)}\\Supervised fine-tuning on\\curated \texttt{(prompt, response)}\\$\to$ \textit{Assistant Format}};
+				\node[stage, right=of s2] (s3) {\textbf{3. Alignment (Classic RLHF)}\\Human rankings $\to$ Reward\\Model $\to$ PPO RL\\$\to$ \textit{Helpful \& Safe}};
+
+				\node[mod, below=0.75cm of s3, xshift=-1.9cm] (dpo) {\textbf{DPO} (Direct Preference Opt.)\\Aligns on chosen/rejected pairs\\(no separate Reward Model)};
+				\node[mod, below=0.75cm of s3, xshift=1.9cm] (grpo) {\textbf{GRPO / RLVR}\\Objective pass/fail verifiers\\(math, unit tests, tools)};
+
+				\draw[arr] (s1) -- (s2);
+				\draw[arr] (s2) -- (s3);
+				\draw[arr, dashed, tipframe] (s3.south) -- (dpo.north);
+				\draw[arr, dashed, tipframe] (s3.south) -- (grpo.north);
+			\end{tikzpicture}
+		\end{center}
+
+		\tcbline
+
+		\begin{enumerate}
+			\item \textbf{Pre-Training:} Self-supervised next-token prediction over massive web, book, and code corpora. Produces a \textbf{Base Model} --- a powerful document completer that does not yet follow user instructions reliably.
+			\item \textbf{Instruction Tuning (SFT):} Supervised fine-tuning on curated \texttt{(prompt, response)} pairs. Teaches the base model conversational turn-taking, assistant formatting, and how to follow directions.
+			\item \textbf{Alignment (Classic RLHF):} Humans rank pairs of model outputs $\to$ a separate \textbf{Reward Model (RM)} learns human preferences $\to$ \textbf{PPO} reinforcement learning updates the LLM to maximize expected reward while staying close to the SFT model.
+		\end{enumerate}
+	\end{gatealgo}
+
+	\begin{concept}{Modern Post-Training Shift Beyond Classic PPO-Based RLHF}
+		Classic PPO-based RLHF is complex, memory-heavy, and relies on subjective human ratings. Modern frontier training pipelines increasingly rely on two breakthroughs:
+		\begin{itemize}
+			\item \textbf{DPO (Direct Preference Optimization):} Reformulates the RLHF objective mathematically so the model trains directly on \texttt{(chosen, rejected)} preference pairs --- completely eliminating the need to train and host a separate Reward Model.
+			\item \textbf{GRPO / RLVR (RL with Verifiable Rewards):} Replaces subjective human scores with \textbf{objective, automated pass/fail verifiers} --- such as checking a final math answer, running code unit tests, or validating tool execution. RLVR is the primary engine behind modern \textbf{reasoning models} (e.g., DeepSeek-R1), enabling them to discover self-correction and long chains of thought via trial and error.
+		\end{itemize}
+	\end{concept}
+
+	\subsection{Inference Controls \& Failure Modes}
+
+	\begin{concept}{Inference Controls}
+		\begin{itemize}
+			\item \textbf{Context Window:} The active working memory available for a single API request (input + output).
+			\item \textbf{Temperature ($T$):} Scales token logits before softmax to control randomness:
+			\begin{itemize}
+				\item \textbf{$T = 0$ (Greedy):} Always picks the single highest-probability token. Best for factual extraction, classification, and deterministic coding.
+				\item \textbf{Higher $T$ (e.g., $0.7\text{--}1.0+$):} Flattens the probability distribution, encouraging creative and diverse outputs at the cost of higher factual/syntax error risk.
+			\end{itemize}
+			\item \textbf{Top-$p$ (Nucleus Sampling):} Dynamically restricts sampling to the smallest subset of top tokens whose cumulative probability reaches $p$ (e.g., $p = 0.9$), slicing off the noisy low-probability tail while adapting to the model's confidence.
+		\end{itemize}
+
+		\tcbline
+
+		\begin{gatetrap}
+			\textbf{Why Hallucinations Happen:}
+			Hallucinations are not a bug bolted onto LLMs --- they are a natural consequence of probabilistic generation:
+			\begin{enumerate}
+				\item \textbf{Probabilistic Plausibility $\neq$ Truth Lookup:} The model samples fluent, statistically plausible continuations rather than querying a verified fact database.
+				\item \textbf{Lossy Compression:} Compressing the internet into finite weights blurs rare, long-tail facts (e.g., obscure citations or dates).
+				\item \textbf{Training Cutoff Gaps:} Events occurring after pre-training simply do not exist in the model's weights.
+				\item \textbf{Sycophancy \& Pressure to Guess:} Standard post-training often rewards confident, helpful-sounding answers over abstaining (``I don't know'').
+			\end{enumerate}
+		\end{gatetrap}
+	\end{concept}
+
+	\subsection{Mixture of Experts (MoE)}
+
+	\begin{concept}{Sparse Mixture of Experts (MoE)}
+		\textbf{Core Concept:} Replaces one monolithic dense feed-forward network (FFN) inside each Transformer block with $E$ smaller specialist sub-networks (\textbf{experts}) plus a lightweight learned \textbf{router} that activates only the top-$k$ experts (e.g., $k=2$) for each individual token.
+
+		\vspace{4pt}
+		\begin{center}
+			\begin{tikzpicture}[
+				node distance=0.45cm and 0.9cm,
+				box/.style={draw=black!70, thick, rounded corners=2pt, minimum height=0.58cm, inner xsep=6pt, align=center, fill=white, font=\sffamily\scriptsize},
+				active/.style={box, draw=tipframe, fill=tipback, font=\sffamily\bfseries\scriptsize},
+				inactive/.style={box, draw=black!25, text=black!40, fill=black!2},
+				arr/.style={-{Stealth[length=1.8mm]}, thick, black!75}
+			]
+				\node[box] (tok) {Token $x_t$};
+				\node[box, right=of tok] (rtr) {Learned\\Router};
+				\node[active, right=1.1cm of rtr, yshift=0.75cm] (e1) {Expert 1 (Active)};
+				\node[inactive, right=1.1cm of rtr, yshift=0.25cm] (e2) {Expert 2 (Idle)};
+				\node[active, right=1.1cm of rtr, yshift=-0.25cm] (e3) {Expert 3 (Active)};
+				\node[inactive, right=1.1cm of rtr, yshift=-0.75cm] (e4) {Expert $E$ (Idle)};
+				\node[box, right=1.1cm of e2, yshift=-0.25cm] (out) {Weighted\\Sum};
+
+				\draw[arr] (tok) -- (rtr);
+				\draw[arr, tipframe] (rtr.east) -- (e1.west);
+				\draw[arr, black!20, dashed] (rtr.east) -- (e2.west);
+				\draw[arr, tipframe] (rtr.east) -- (e3.west);
+				\draw[arr, black!20, dashed] (rtr.east) -- (e4.west);
+				\draw[arr, tipframe] (e1.east) -- (out.west);
+				\draw[arr, tipframe] (e3.east) -- (out.west);
+			\end{tikzpicture}
+		\end{center}
+
+		\tcbline
+
+		\textbf{Benefit vs.\ Tradeoff:}
+		\begin{itemize}
+			\item \textbf{Benefit:} Delivers the broad knowledge capacity of a massive model at the compute cost and inference speed of a small model (\textbf{active parameters} $\ll$ \textbf{total parameters}).
+			\item \textbf{Tradeoff (VRAM):} Because any token might route to any expert, \textbf{all total parameters must still be loaded into GPU VRAM}.
+		\end{itemize}
+
+		\tcbline
+
+		\renewcommand{\arraystretch}{1.2}
+		\begin{tabularx}{\linewidth}{@{} l c c X @{}}
+			\toprule
+			\textbf{MoE Model} & \textbf{Total Params} & \textbf{Active / Token} & \textbf{Takeaway} \\
+			\midrule
+			\textbf{Mixtral 8x7B} & 47B & $\sim$13B & Pioneering open-weights sparse MoE \\
+			\textbf{DeepSeek-V3 / R1} & 671B & 37B & Frontier performance at a fraction of dense FLOPs \\
+			\textbf{Llama 4 Maverick} & 400B & 17B & Ultra-sparse routing for fast high-capacity serving \\
+			\bottomrule
+		\end{tabularx}
+	\end{concept}
+
+	\subsection{Long-Context Enablers: FlashAttention \& RoPE}
+
+	\begin{concept}{FlashAttention (Memory \& IO Efficiency)}
+		\begin{itemize}
+			\item \textbf{The Bottleneck:} Standard self-attention materializes the full $N \times N$ attention score matrix in slow main GPU memory (\texttt{HBM}), causing quadratic $O(N^2)$ memory consumption and heavy memory-transfer overhead.
+			\item \textbf{How FlashAttention Works:} Tiles the attention computation into small blocks that stay inside ultra-fast on-chip GPU cache (\texttt{SRAM}), avoiding writing the giant $N \times N$ matrix back to \texttt{HBM}.
+			\item \textbf{Result:} Computes \textbf{mathematically exact} attention (no approximation) while cutting memory footprint from $O(N^2)$ to \textbf{linear $O(N)$} and dramatically speeding up training and inference.
+			\item \textbf{Real-World Adoption:} Built natively into \textbf{PyTorch}; powers \textbf{Llama 3}, \textbf{Mistral}, and virtually all modern Transformers.
+		\end{itemize}
+	\end{concept}
+
+	\begin{concept}{RoPE (Rotary Position Embeddings)}
+		\begin{itemize}
+			\item \textbf{The Bottleneck:} Self-attention is inherently order-agnostic (a bag of tokens). Classic learned absolute position embeddings broke down sharply when fed sequences longer than those seen in training.
+			\item \textbf{How RoPE Works:} Encodes \textbf{relative} token order by rotating $Q$ and $K$ vectors in 2D subspaces by position-dependent angles, so the dot product between token $m$ and token $n$ depends cleanly on their relative distance $(m - n)$.
+			\item \textbf{Context Extension:} Pairs naturally with frequency-scaling techniques like \texttt{YaRN} to stretch context lengths far beyond initial pre-training lengths.
+			\item \textbf{Real-World Adoption:} Enabled \textbf{Llama, Qwen, and Gemma} to leap from 4K limits (Llama~2 era) to \textbf{128K--1M+ token} context windows.
+		\end{itemize}
+	\end{concept}
+
+	\subsection{Inference Caching: KV Caching \& Prompt Caching}
+
+	\begin{concept}{KV Caching vs.\ Prompt Caching}
+		\textbf{1. KV Caching (Within a Single Request):}
+		\begin{itemize}
+			\item During autoregressive decoding, the Key ($K$) and Value ($V$) vectors for all previously processed tokens never change.
+			\item Instead of recomputing $K$ and $V$ for the entire prompt on every newly generated token, the inference engine stores them in GPU VRAM and only computes $Q, K, V$ for the single newest token.
+			\item \textbf{Memory Tradeoff:} KV cache VRAM grows \textbf{linearly} with sequence length and batch size, often becoming the primary serving bottleneck.
+			\item \textbf{Examples:} Serving engines (\textbf{vLLM} using PagedAttention) and local runners (\textbf{Ollama / llama.cpp}).
+		\end{itemize}
+
+		\tcbline
+
+		\textbf{2. Prompt Caching (Across Separate API Requests):}
+		\begin{itemize}
+			\item Persists prefilled KV states on the provider's servers across \textbf{separate API calls} that share an identical leading prompt prefix.
+			\item \textbf{Benefit:} Skips redundant prefill computation, delivering steep input-token cost discounts and dramatically faster TTFT.
+			\item \textbf{Examples:} \textbf{Anthropic Claude, OpenAI, and Gemini APIs} reusing a 50K-token system prompt, legal contract, or codebase across multi-turn chats or agentic loops.
+		\end{itemize}
+	\end{concept}
+
+	\begin{concept}{One-Line Architectural Cheat Sheet}
+		\renewcommand{\arraystretch}{1.25}
+		\begin{tabularx}{\linewidth}{@{} l X @{}}
+			\toprule
+			\textbf{Innovation} & \textbf{Core Problem It Solves (One-Line Summary)} \\
+			\midrule
+			\textbf{MoE} & Scales total model knowledge capacity without scaling per-token inference compute (FLOPs). \\
+			\textbf{FlashAttention} & Eliminates the $O(N^2)$ attention memory/HBM bottleneck via SRAM tiling with exact math. \\
+			\textbf{RoPE} & Encodes relative token positions via vector rotations so models generalize cleanly to 128K--1M+ contexts. \\
+			\textbf{KV Caching} & Prevents recomputing past tokens' $K/V$ projections on every decode step within one request. \\
+			\textbf{Prompt Caching} & Reuses prefilled KV states for shared prompt prefixes across separate API calls to slash cost and TTFT. \\
+			\bottomrule
+		\end{tabularx}
+	\end{concept}
+
+	\subsection{Prompting \& Reasoning Innovations}
+
+	\begin{concept}{Steering Behavior \& Scaling Intelligence}
+		\begin{itemize}
+			\item \textbf{In-Context Learning (ICL) / Few-Shot \& Structured Outputs:}
+			\begin{itemize}
+				\item \textit{ICL / Few-Shot:} Demonstrating a few input--output examples directly inside the prompt steers model behavior on the fly with \textbf{zero weight updates}.
+				\item \textit{Structured Outputs:} Schema-constrained decoding masks invalid tokens at every generation step, guaranteeing 100\% valid JSON matching a strict schema for downstream software.
+			\end{itemize}
+			\item \textbf{Chain-of-Thought (CoT) \& Reasoning Models:}
+			\begin{itemize}
+				\item Generating intermediate reasoning tokens gives the Transformer external ``working memory'' to decompose multi-step problems.
+				\item Manual \textit{``think step by step''} prompting has largely been superseded by dedicated \textbf{reasoning models} (trained via RLVR) that automatically emit hidden thinking tokens before producing a final answer.
+			\end{itemize}
+			\item \textbf{Scaling Laws (Pre-Training vs.\ Test-Time):}
+			Modern AI intelligence scales along \textbf{two orthogonal axes}:
+			\begin{enumerate}
+				\item \textbf{Pre-Training Scaling:} Bigger models, larger datasets, and more training compute.
+				\item \textbf{Test-Time Scaling:} Allocating extra inference compute (more thinking tokens, search, verification) on harder queries.
+			\end{enumerate}
+			\item \textbf{Self-Consistency \& Tree-of-Thoughts (ToT):}
+			Sampling multiple independent reasoning paths and taking a majority vote (\textit{Self-Consistency}) or exploring/backtracking across branches (\textit{ToT}). Rarely hand-prompted by end users today --- instead built directly into automated verifiers and agent harnesses.
+		\end{itemize}
+	\end{concept}
+
+\end{document}
