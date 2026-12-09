@@ -1,0 +1,792 @@
+\documentclass[10pt,a4paper]{article}
+
+% ==============================================================================
+% PACKAGES & TYPOGRAPHY
+% ==============================================================================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=0.82in, top=0.9in, bottom=0.9in, headheight=15pt]{geometry}
+
+\usepackage{amsmath, amssymb}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable, skins}
+\usepackage[colorlinks=true, linkcolor=AccentBlue, urlcolor=AccentBlue, citecolor=AccentBlue, bookmarksnumbered=true, plainpages=false, pdfpagelabels]{hyperref}
+
+% ==============================================================================
+% COLOR PALETTE
+% ==============================================================================
+\definecolor{PrimaryNavy}{HTML}{1B365D}
+\definecolor{AccentBlue}{HTML}{2B6CB0}
+\definecolor{SlateGray}{HTML}{4A5568}
+\definecolor{MutedGray}{HTML}{718096}
+\definecolor{LightBg}{HTML}{F7FAFC}
+\definecolor{DoneGreen}{HTML}{276749}
+\definecolor{DoneBg}{HTML}{F0FFF4}
+\definecolor{AwareAmber}{HTML}{B7791F}
+\definecolor{AwareBg}{HTML}{FFFFF0}
+\definecolor{PromptBlue}{HTML}{2C5282}
+\definecolor{PromptBg}{HTML}{EBF8FF}
+\definecolor{ExamplePurple}{HTML}{553C9A}
+\definecolor{RuleGray}{HTML}{CBD5E0}
+
+% ==============================================================================
+% HIERARCHY FORMATTING (Module -> Subsection -> Subsubsection)
+% ==============================================================================
+\titleformat{\section}[display]
+  {\normalfont\sffamily\bfseries\color{PrimaryNavy}}
+  {\large MODULE~\thesection}
+  {2pt}
+  {\huge}
+  [\vspace{3pt}{\color{PrimaryNavy}\titlerule[1.4pt]}\vspace{4pt}]
+
+\newcommand{\module}[1]{\clearpage\section{#1}}
+
+\titleformat{\subsection}
+  {\normalfont\sffamily\Large\bfseries\color{PrimaryNavy}}
+  {\thesubsection}
+  {0.55em}
+  {}
+  [\vspace{2pt}{\color{RuleGray}\titlerule[0.7pt]}]
+
+\titleformat{\subsubsection}
+  {\normalfont\sffamily\normalsize\bfseries\color{AccentBlue}}
+  {\thesubsubsection}
+  {0.5em}
+  {}
+
+\titlespacing*{\section}{0pt}{0pt}{6pt}
+\titlespacing*{\subsection}{0pt}{14pt}{5pt}
+\titlespacing*{\subsubsection}{0pt}{9pt}{3pt}
+
+% ==============================================================================
+% HEADERS & FOOTERS
+% ==============================================================================
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\small\color{SlateGray}ML \& LLM Self-Study Syllabus Outline}
+\fancyhead[R]{\sffamily\small\color{SlateGray}\nouppercase{\leftmark}}
+\fancyfoot[C]{\sffamily\small\color{SlateGray}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{{\color{RuleGray}\hrule width\headwidth height\headrulewidth \vskip-\headrulewidth}}
+\renewcommand{\sectionmark}[1]{\markboth{Module \thesection: #1}{}}
+
+% Clean ragged-right X column for tables
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+% ==============================================================================
+% OUTLINE LIST STYLING
+% ==============================================================================
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3.5pt}
+
+\setlist[itemize,1]{
+  leftmargin=1.4em,
+  itemsep=2pt,
+  topsep=2pt,
+  parsep=0.5pt,
+  label={\color{AccentBlue}\textbullet}
+}
+\setlist[itemize,2]{
+  leftmargin=1.4em,
+  itemsep=1.5pt,
+  topsep=1.5pt,
+  parsep=0pt,
+  label={\color{MutedGray}--}
+}
+\setlist[enumerate,1]{
+  leftmargin=1.5em,
+  itemsep=2pt,
+  topsep=2pt,
+  parsep=0.5pt
+}
+
+% ==============================================================================
+% COMPACT INLINE TAGS & MACROS
+% ==============================================================================
+\newcommand{\modgoal}[1]{%
+  {\sffamily\small\color{SlateGray}\textbf{\color{PrimaryNavy}Module Goal:} #1}\par\vspace{6pt}%
+}
+\newcommand{\topicfocus}[1]{%
+  {\sffamily\small\itshape\color{SlateGray}\textbf{Focus:} #1}\par\vspace{3pt}%
+}
+\newcommand{\topic}[1]{\textbf{\color{PrimaryNavy}#1}}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\arrow}{\(\rightarrow\)}
+
+\newcommand{\tagaware}{\texorpdfstring{{\sffamily\footnotesize\bfseries\color{AwareAmber}[Awareness]}}{[Awareness]}}
+\newcommand{\tagname}{\texorpdfstring{{\sffamily\footnotesize\bfseries\color{SlateGray}[Name-Only]}}{[Name-Only]}}
+\newcommand{\taghandson}{\texorpdfstring{{\sffamily\footnotesize\bfseries\color{AccentBlue}[Hands-On]}}{[Hands-On]}}
+\newcommand{\exlabel}{\textbf{\color{ExamplePurple}Examples to Inspect:}}
+
+% ==============================================================================
+% COMPACT CALLOUT BOXES
+% ==============================================================================
+\newtcolorbox{donewhen}{
+  enhanced,
+  colback=DoneBg,
+  colframe=DoneGreen,
+  boxrule=0.4pt,
+  leftrule=3.5pt,
+  arc=2pt,
+  top=5pt, bottom=5pt, left=9pt, right=9pt,
+  before skip=6pt, after skip=10pt,
+  coltitle=DoneGreen,
+  fonttitle=\sffamily\bfseries\small,
+  attach title to upper={\par\vspace{2pt}},
+  title={Done When (Mastery Checkpoint)}
+}
+
+\newtcolorbox{promptbox}{
+  enhanced,
+  colback=PromptBg,
+  colframe=PromptBlue,
+  boxrule=0.4pt,
+  leftrule=3pt,
+  arc=2pt,
+  top=5pt, bottom=5pt, left=9pt, right=9pt,
+  before skip=6pt, after skip=6pt,
+  coltitle=PromptBlue,
+  fonttitle=\sffamily\bfseries\small,
+  attach title to upper={\par\vspace{2pt}},
+  title={Note-Taking Prompts \& Practice}
+}
+
+\newtcolorbox{awarebox}[1][Awareness Scope]{
+  breakable,
+  enhanced,
+  colback=AwareBg,
+  colframe=AwareAmber,
+  boxrule=0.4pt,
+  leftrule=3pt,
+  arc=2pt,
+  top=5pt, bottom=5pt, left=9pt, right=9pt,
+  before skip=5pt, after skip=6pt,
+  coltitle=AwareAmber,
+  fonttitle=\sffamily\bfseries\small,
+  attach title to upper={\par\vspace{2pt}},
+  title={#1}
+}
+
+% ==============================================================================
+% DOCUMENT START
+% ==============================================================================
+\begin{document}
+
+% ------------------------------------------------------------------------------
+% TITLE & TABLE OF CONTENTS
+% ------------------------------------------------------------------------------
+\thispagestyle{plain}
+{\raggedright\sffamily\LARGE\bfseries\color{PrimaryNavy}Machine Learning \& Large Language Models\par}
+\vspace{3pt}
+{\sffamily\normalsize\color{SlateGray}Self-Study Syllabus Outline\par}
+\vspace{10pt}
+
+\setcounter{tocdepth}{3}
+\tableofcontents
+\clearpage
+
+% ==============================================================================
+% MODULE 1: INTRODUCTION TO ML & LLMS
+% ==============================================================================
+\module{Introduction to ML \& LLMs}
+\modgoal{Build an accurate mental model of how classic ML differs from GenAI, how text becomes tokens, and how modern Transformers train, reason, and run at inference time.}
+
+% ------------------------------------------------------------------------------
+% 1.1
+% ------------------------------------------------------------------------------
+\subsection{Traditional ML vs.\ GenAI}
+\topicfocus{Know the core ML learning paradigms, lifecycle stages, and exactly where classic ML still beats LLMs.}
+
+\subsubsection{Learning Paradigms}
+\begin{itemize}
+  \item \topic{Supervised Learning:}
+  \begin{itemize}
+    \item Core setup: labeled data $(X \rightarrow y)$ for \textbf{classification} (discrete labels) and \textbf{regression} (continuous values).
+    \item Algorithms to recognize: Linear/Logistic Regression, Decision Trees, Random Forests, Gradient Boosted Trees (\code{XGBoost}, \code{LightGBM}).
+    \item \exlabel\ Spam detection, house price prediction, medical image triage.
+  \end{itemize}
+  \item \topic{Unsupervised Learning:}
+  \begin{itemize}
+    \item Core setup: unlabeled data ($X$ only) to uncover hidden patterns---\textbf{clustering}, \textbf{dimensionality reduction}, and \textbf{anomaly detection}.
+    \item Bridge to LLMs: \textbf{self-supervised learning} (auto-generating labels from raw text via next-token prediction).
+    \item \exlabel\ Customer segmentation ($k$-means), unusual network-traffic detection.
+  \end{itemize}
+  \item \topic{Reinforcement Learning (RL):}
+  \begin{itemize}
+    \item Core loop: agent \arrow\ environment \arrow\ action \arrow\ reward/penalty \arrow\ policy update.
+    \item Bridge to LLMs: how RL returns later in post-training alignment and reasoning (Section~1.3.2).
+    \item \exlabel\ Game-playing agents (AlphaGo), robotic grasping, dynamic ad bidding.
+  \end{itemize}
+\end{itemize}
+
+\subsubsection{Model Types \& Lifecycle}
+\begin{itemize}
+  \item \topic{Discriminative vs.\ Generative Models:}
+  \begin{itemize}
+    \item \textbf{Discriminative} ($P(y \mid x)$): learns boundaries between classes to predict a label or score.
+    \item \textbf{Generative} ($P(x)$ or $P(x, y)$): models the data distribution to produce brand-new text, code, images, or audio.
+  \end{itemize}
+  \item \topic{Training vs.\ Inference:}
+  \begin{itemize}
+    \item \textbf{Training:} offline, compute-intensive, iterative weight updates via loss + backpropagation.
+    \item \textbf{Inference:} online, weights frozen, optimized for latency, throughput, and cost per call.
+    \item Clarify the beginner misconception: chatting with an LLM does \emph{not} update its weights.
+  \end{itemize}
+\end{itemize}
+
+\subsubsection{When Classic ML Wins}
+\begin{itemize}
+  \item Scenarios favoring classic ML over LLMs:
+  \begin{itemize}
+    \item \topic{Tabular / structured data} (numeric and categorical database columns).
+    \item \topic{Fixed, deterministic, calibrated outputs} (exact probabilities or risk scores).
+    \item \topic{Ultra-low latency \& cost} (milliseconds on CPU vs.\ seconds on GPU).
+    \item \topic{Regulatory explainability} (feature importance / SHAP values).
+  \end{itemize}
+  \item \exlabel\ Real-time credit card fraud scoring, credit underwriting, churn prediction, demand forecasting.
+\end{itemize}
+
+\begin{promptbox}
+\begin{itemize}
+  \item Make a 3-row table in your notes comparing Supervised, Unsupervised, and RL (input type, feedback signal, 1 concrete example each).
+  \item Draft a 2-column comparison: \emph{When to pick XGBoost} vs.\ \emph{When to pick an LLM}.
+\end{itemize}
+\end{promptbox}
+
+\begin{donewhen}
+You can explain why you would \textbf{not} use an LLM for real-time fraud scoring.
+\end{donewhen}
+
+% ------------------------------------------------------------------------------
+% 1.2
+% ------------------------------------------------------------------------------
+\subsection{Tokens}
+\topicfocus{Understand how models chop inputs into tokens and why token count governs pricing, speed, and memory limits.}
+
+\subsubsection{Tokenization Basics}
+\begin{itemize}
+  \item \topic{What a Token Is (and Why It Is Not a Word):}
+  \begin{itemize}
+    \item Subword tokenization concept (\code{BPE}, \code{WordPiece}, \code{SentencePiece}) \tagname: mapping text chunks to integer IDs.
+    \item English estimation heuristics: $1\text{ token} \approx \frac{3}{4}\text{ word} \approx 4\text{ characters}$; 1 single-spaced page ($\sim 500$ words) $\approx 650\text{--}700$ tokens.
+    \item Edge cases to note: leading spaces, rare/compound words, numbers, code indentation, emojis, and higher token inflation in non-English scripts.
+  \end{itemize}
+  \item \topic{Hands-On Inspection} \taghandson:
+  \begin{itemize}
+    \item Open a live tokenizer tool (e.g., OpenAI \emph{Tiktokenizer} or Hugging Face Tokenizer Playground) and test an English paragraph, JSON/Python code, a 12-digit number, and a non-English sentence.
+    \item Note why character-level tasks (e.g., letter counting) trip up subword models.
+  \end{itemize}
+\end{itemize}
+
+\subsubsection{Cost, Speed \& Limits}
+\begin{itemize}
+  \item \topic{Tokens as the Universal Billing \& Capacity Metric:}
+  \begin{itemize}
+    \item \textbf{Cost:} per-million input vs.\ output pricing tiers.
+    \item \textbf{Latency:} \emph{Time to First Token (TTFT)} (driven by input length) vs.\ \emph{tokens/sec} (driven by output length).
+    \item \textbf{Context window limits:} total budget = system prompt + chat history + retrieved docs + tool outputs + generated reply.
+    \item Failure modes when approaching/exceeding limits: API rejection, silent truncation of early messages, and quality degradation (\emph{``lost in the middle''}).
+  \end{itemize}
+  \item \topic{Input Tokens vs.\ Output Tokens:}
+  \begin{itemize}
+    \item \textbf{Input (Prefill):} processed in parallel on GPUs \arrow\ faster and cheaper.
+    \item \textbf{Output (Decode):} generated sequentially one token at a time \arrow\ memory-bandwidth bound, slower, typically 3$\times$--5$\times$ costlier.
+  \end{itemize}
+\end{itemize}
+
+\subsubsection{Multimodal Tokens \tagaware}
+\begin{awarebox}[Native Multimodality in Shared Context Windows]
+\begin{itemize}
+  \item Modern frontier models tokenize \topic{images} (visual patches), \topic{PDFs}, \topic{audio}, and \topic{video frames} natively alongside text inside the same context window.
+  \item Note the budgeting impact: a high-resolution image or scanned PDF page can consume hundreds to $1{,}000+$ tokens depending on tiling/resolution.
+\end{itemize}
+\end{awarebox}
+
+\begin{promptbox}
+\begin{itemize}
+  \item Estimate the token count of a 3-page article by hand, then verify it in a tokenizer tool and note how close you were.
+  \item Write down why output tokens cost more than input tokens in 2 sentences.
+\end{itemize}
+\end{promptbox}
+
+\begin{donewhen}
+You can estimate the token count of a page and explain what happens when you exceed the context window.
+\end{donewhen}
+
+% ------------------------------------------------------------------------------
+% 1.3
+% ------------------------------------------------------------------------------
+\subsection{LLM Architecture}
+\topicfocus{Learn how Transformers predict tokens, how models are trained and aligned, and the key architectural breakthroughs behind modern LLMs.}
+
+\subsubsection{Neural Network \& Transformer Fundamentals}
+\begin{itemize}
+  \item \topic{Neural Network Basics:} \textbf{layers}, \textbf{weights/biases}, \textbf{parameters} (what ``7B'' vs.\ ``70B'' means), and non-linear activations.
+  \item \topic{Transformer at a High Level:}
+  \begin{itemize}
+    \item The \textbf{self-attention mechanism} (``which words matter to which''): tracking pronouns, grammar, and long-range dependencies in parallel.
+    \item Conceptual role of \textbf{Query ($Q$), Key ($K$), Value ($V$)} vectors and \textbf{Multi-Head Attention} (skip matrix derivations).
+  \end{itemize}
+  \item \topic{Next-Token Prediction:}
+  \begin{itemize}
+    \item Autoregressive loop: output vocabulary probability distribution \arrow\ sample 1 token \arrow\ append \arrow\ repeat until stop token.
+    \item Core insight to capture: why minimizing next-token prediction loss across trillions of tokens forces the model to learn syntax, facts, logic, and code structure.
+  \end{itemize}
+\end{itemize}
+
+\subsubsection{Training \& Post-Training Pipeline}
+\begin{itemize}
+  \item \topic{1. Pre-training:} self-supervised next-token prediction on massive corpora \arrow\ produces a \emph{Base Model}.
+  \item \topic{2. Instruction Tuning (SFT):} supervised fine-tuning on curated \code{(prompt, response)} pairs \arrow\ teaches assistant format.
+  \item \topic{3. Alignment (RLHF):} human preference rankings \arrow\ Reward Model \arrow\ PPO reinforcement learning for helpfulness/safety.
+\end{itemize}
+
+\begin{awarebox}[Modern Post-Training Shift Beyond Classic PPO-Based RLHF \tagaware]
+\begin{itemize}
+  \item \topic{DPO (Direct Preference Optimization):} aligns directly on chosen/rejected preference pairs without training a separate reward model.
+  \item \topic{GRPO / RLVR (RL with Verifiable Rewards):} replaces subjective human scores with objective pass/fail verifiers (math answers, code unit tests, tool execution)---the engine behind modern reasoning models.
+\end{itemize}
+\end{awarebox}
+
+\subsubsection{Inference Controls \& Failure Modes}
+\begin{itemize}
+  \item \topic{Inference Controls:}
+  \begin{itemize}
+    \item \textbf{Context window:} active working memory per request.
+    \item \textbf{Temperature ($T$):} $T=0$ (deterministic/factual) vs.\ higher $T$ (creative/diverse, higher error risk).
+    \item \textbf{Top-$p$ (Nucleus Sampling):} truncates the low-probability tail to a cumulative probability threshold $p$.
+  \end{itemize}
+  \item \topic{Why Hallucinations Happen:} probabilistic plausibility vs.\ truth lookup, lossy compression of rare facts, training-cutoff gaps, and sycophancy / pressure to guess instead of abstaining.
+\end{itemize}
+
+\subsubsection{Mixture of Experts (MoE)}
+\begin{itemize}
+  \item \topic{Concept:} replaces one monolithic dense feed-forward network with many specialist sub-networks (\emph{experts}) + a learned \emph{router} activating only a few experts per token.
+  \item \topic{Benefit vs.\ Tradeoff:} large-model knowledge capacity at small-model inference speed (\emph{active} vs.\ \emph{total} parameters), \emph{but} all total parameters still occupy GPU VRAM.
+  \item \exlabel\ \textbf{Mixtral 8x7B} (47B total, $\sim$13B active), \textbf{DeepSeek-V3 / R1} (671B total, 37B active), \textbf{Llama 4 Maverick} (400B total, 17B active).
+\end{itemize}
+
+\subsubsection{Long-Context Enablers: FlashAttention \& RoPE}
+\begin{itemize}
+  \item \topic{FlashAttention (Memory Efficiency):}
+  \begin{itemize}
+    \item Tiles attention math to stay inside fast on-chip GPU memory (\code{SRAM}) instead of repeatedly reading slower main GPU memory (\code{HBM}), cutting memory from quadratic $O(N^2)$ to linear $O(N)$ with exact math.
+    \item \exlabel\ Built natively into \textbf{PyTorch}; powers \textbf{Llama 3} and \textbf{Mistral}.
+  \end{itemize}
+  \item \topic{RoPE (Positional Generalization):}
+  \begin{itemize}
+    \item \emph{Rotary Position Embeddings} encode relative token order via vector rotations so attention generalizes cleanly to much longer sequences (extended further via \code{YaRN}).
+    \item \exlabel\ Enabled \textbf{Llama, Qwen, and Gemma} to leap from 4K limits (Llama~2 era) to 128K--1M+ context windows.
+  \end{itemize}
+\end{itemize}
+
+\subsubsection{Inference Caching: KV Caching \& Prompt Caching}
+\begin{itemize}
+  \item \topic{KV Caching (Within One Request):}
+  \begin{itemize}
+    \item Caches intermediate attention Keys ($K$) and Values ($V$) during autoregressive decoding so prior tokens are never recomputed for every new word; VRAM scales linearly with context length and batch size.
+    \item \exlabel\ Serving engines (\textbf{vLLM} with PagedAttention) and local runners (\textbf{Ollama / llama.cpp}).
+  \end{itemize}
+  \item \topic{Prompt Caching (Across Separate API Requests):}
+  \begin{itemize}
+    \item Persists prefilled KV states across \emph{separate} API calls that share an identical prompt prefix.
+    \item \exlabel\ \textbf{Anthropic Claude, OpenAI, and Gemini APIs} reusing a 50k-token system prompt, legal contract, or codebase across turns at a steep input cost and TTFT discount.
+  \end{itemize}
+\end{itemize}
+
+\subsubsection{Prompting \& Reasoning Innovations \tagaware}
+\begin{awarebox}[Steering Behavior \& Scaling Intelligence]
+\begin{itemize}
+  \item \topic{In-Context Learning (ICL) / Few-Shot \& Structured Outputs:} steering via prompt examples without weight updates; schema-constrained decoding guaranteeing valid JSON for downstream code.
+  \item \topic{Chain-of-Thought (CoT) \& Reasoning Models:} intermediate tokens as working memory; manual \emph{``think step by step''} prompts largely superseded by reasoning models emitting hidden thinking tokens automatically.
+  \item \topic{Scaling Laws (Pre-Training vs.\ Test-Time):} two scaling axes---bigger models/data during training, and extra thinking compute at inference time.
+  \item \topic{Self-Consistency \& Tree-of-Thoughts (ToT):} sampling multiple reasoning paths and voting or backtracking---rarely hand-prompted today, instead embedded inside verifiers and agent harnesses.
+\end{itemize}
+\end{awarebox}
+
+\begin{promptbox}
+\begin{itemize}
+  \item Sketch the 3-stage training pipeline (Pre-training \arrow\ SFT \arrow\ Alignment) and annotate where DPO and GRPO/RLVR fit.
+  \item Summarize in one line each what problem \textbf{MoE}, \textbf{FlashAttention}, \textbf{RoPE}, \textbf{KV Caching}, and \textbf{Prompt Caching} solve.
+\end{itemize}
+\end{promptbox}
+
+\begin{donewhen}
+You can explain why an LLM is ``just predicting the next token'' and why that still works so well.
+\end{donewhen}
+
+% ==============================================================================
+% MODULE 2: KNOWLEDGE & ADAPTATION
+% ==============================================================================
+\module{Knowledge \& Adaptation}
+\modgoal{Understand how to give LLMs access to external or private knowledge (Embeddings, Vector DBs, RAG) and when to adapt model weights instead (Fine-Tuning, Distillation, Quantization).}
+
+% ------------------------------------------------------------------------------
+% 2.1
+% ------------------------------------------------------------------------------
+\subsection{Embeddings}
+\topicfocus{Learn how text is converted into semantic vectors and how similarity is measured mathematically.}
+
+\subsubsection{Semantic Vector Representations}
+\begin{itemize}
+  \item \topic{Text-to-vector mapping:} turning words, sentences, or chunks into dense float arrays (e.g., 768--3,072 dimensions) where geometric proximity encodes meaning.
+  \item \topic{Keyword vs.\ semantic matching:} why strings with zero shared letters still cluster together when used in similar contexts.
+  \item \topic{Cosine similarity:} intuition of measuring the angle between vectors ($\cos\theta \in [-1, 1]$)---focusing on direction (meaning) rather than magnitude (length).
+\end{itemize}
+
+\subsubsection{Models \& Applications}
+\begin{itemize}
+  \item \topic{Embedding models vs.\ generation models:} encoder-style vector output (small, fast, cheap) vs.\ decoder-style token generation; critical constraint that stored docs and queries must share the \emph{exact same} embedding model.
+  \item \topic{Core use cases:} semantic search, clustering/topic discovery, recommendations, deduplication, and classification.
+  \item \exlabel\ \code{text-embedding-3}, Cohere Embed, Gemini Embedding, open-weights \code{BGE} / \code{E5}.
+\end{itemize}
+
+\begin{promptbox}
+\begin{itemize}
+  \item Draw a simple 2D diagram in your notes showing two clusters of concepts (e.g., vehicles vs.\ animals) and label what a small angle vs.\ $90^\circ$ angle means for cosine similarity.
+\end{itemize}
+\end{promptbox}
+
+\begin{donewhen}
+You can explain why ``car'' and ``automobile'' land near each other.
+\end{donewhen}
+
+% ------------------------------------------------------------------------------
+% 2.2
+% ------------------------------------------------------------------------------
+\subsection{Vector Databases}
+\topicfocus{Understand how embeddings are indexed, chunked, filtered, and searched at scale in production.}
+
+\subsubsection{Storage \& Search Mechanics}
+\begin{itemize}
+  \item \topic{Record anatomy:} vector + raw text chunk + structured metadata (author, date, ACLs/permissions, source URL).
+  \item \topic{Why traditional SQL B-tree indexes fall short:} exact/range 1D lookups vs.\ high-dimensional similarity search; why brute-force $k$-NN fails at millions of rows.
+  \item \topic{Approximate Nearest Neighbor (ANN) search:} concept only (trading tiny recall loss for massive latency gains; recognize names like \code{HNSW} and \code{IVF} without studying the math).
+\end{itemize}
+
+\subsubsection{Document Preparation \& Filtering}
+\begin{itemize}
+  \item \topic{Chunking strategies:}
+  \begin{itemize}
+    \item Fixed-size with overlap (simple baseline; boundary-splitting risks).
+    \item Recursive / structure-aware (headings, paragraphs, code functions).
+    \item Semantic chunking (splitting at topic shifts).
+  \end{itemize}
+  \item \topic{Metadata filtering:} combining semantic similarity with hard constraints (date range, tenant ID, department, access-control lists).
+\end{itemize}
+
+\subsubsection{Ecosystem \& Production Trends}
+\begin{itemize}
+  \item \exlabel\ \textbf{Azure AI Search}, \textbf{Pinecone}, \textbf{FAISS} (library, not full DB server), \textbf{pgvector}.
+\end{itemize}
+\begin{awarebox}[Production Trend: Consolidated Stores \tagaware]
+\begin{itemize}
+  \item Many production stacks skip standalone vector DBs in favor of vector indexes built into existing databases or search engines (e.g., \code{pgvector} in Postgres or Azure AI Search) to avoid sync overhead and preserve transactional ACLs.
+\end{itemize}
+\end{awarebox}
+
+\begin{promptbox}
+\begin{itemize}
+  \item Trace what happens to a 20-page PDF from upload to storage (including what metadata fields you would attach for an enterprise wiki).
+\end{itemize}
+\end{promptbox}
+
+\begin{donewhen}
+You can describe how a query finds its most similar documents.
+\end{donewhen}
+
+% ------------------------------------------------------------------------------
+% 2.3
+% ------------------------------------------------------------------------------
+\subsection{RAG (Retrieval-Augmented Generation)}
+\topicfocus{Master the end-to-end RAG architecture, its failure modes, retrieval upgrades, and when cached long context is simpler.}
+
+\subsubsection{Core Pipeline}
+\begin{itemize}
+  \item \topic{Ingestion (offline):} \code{load \arrow\ chunk \arrow\ embed \arrow\ store}.
+  \item \topic{Query (online):} \code{embed query \arrow\ retrieve top-$k$ \arrow\ augment prompt \arrow\ generate}.
+  \item Mental model: giving the LLM an \emph{open-book exam} instead of relying on memorized weights.
+\end{itemize}
+
+\subsubsection{Benefits \& Failure Modes}
+\begin{itemize}
+  \item \topic{Why RAG:} fresh/up-to-date data without retraining; private/proprietary data access; fewer hallucinations via grounding; verifiable source citations.
+  \item \topic{Common Failure Points:}
+  \begin{itemize}
+    \item \textbf{Bad chunking:} losing headers/tables or diluting vectors with mixed topics.
+    \item \textbf{Poor retrieval:} missing exact acronyms, error codes, or product IDs.
+    \item \textbf{Irrelevant/conflicting context:} noisy chunks distracting generation or stale versions contradicting new ones.
+  \end{itemize}
+\end{itemize}
+
+\subsubsection{Retrieval Upgrades \tagname}
+\begin{itemize}
+  \item \topic{Hybrid Search:} combining keyword search (\code{BM25}) + dense vector search to capture both exact strings and semantic meaning.
+  \item \topic{Reranking:} passing a broad top-50 candidate set through a higher-accuracy cross-encoder reranker to pick the best top-5 for the prompt.
+\end{itemize}
+
+\subsubsection{Long Context + Prompt Caching vs.\ RAG \tagaware}
+\begin{awarebox}[Choosing Between Cached Long Context and RAG]
+\begin{itemize}
+  \item \topic{Long Context + Prompt Caching wins:} small, static document sets (e.g., one contract or small codebase)---simpler pipeline, zero chunking errors, holistic reading.
+  \item \topic{RAG still wins:} large corpora, fast-changing data, fine-grained per-document permissions, and lower per-query token cost at scale.
+\end{itemize}
+\end{awarebox}
+
+\begin{promptbox}
+\begin{itemize}
+  \item Draw the full two-phase RAG diagram from memory and circle the three places where failures most commonly enter.
+\end{itemize}
+\end{promptbox}
+
+\begin{donewhen}
+You can sketch the RAG flow from memory.
+\end{donewhen}
+
+% ------------------------------------------------------------------------------
+% 2.4
+% ------------------------------------------------------------------------------
+\subsection{Fine-Tuning}
+\topicfocus{Learn what weight adaptation is actually good for, the prompting/RAG/fine-tuning decision ladder, and modern model compression.}
+
+\subsubsection{Scope \& Decision Framework}
+\begin{itemize}
+  \item \topic{What fine-tuning changes:} style, tone, formatting reliability, domain syntax, tool-use discipline, and latency/cost (shrinking a task onto a smaller model).
+  \item \topic{What it does poorly:} injecting rapidly changing or exact factual knowledge (hard to cite, update, or unlearn).
+  \item \topic{Decision ladder:} Prompting (+ few-shot) \arrow\ RAG / Long Context \arrow\ Fine-Tuning (and knowing when to combine RAG + Fine-Tuning).
+\end{itemize}
+
+\subsubsection{Techniques, Costs \& Risks}
+\begin{itemize}
+  \item \topic{LoRA / PEFT} \tagaware: freezing base weights and training tiny low-rank adapter matrices ($<1\%$ of weights) instead of full retraining.
+  \item \topic{Hidden costs \& data:} dataset curation/cleaning, eval suites, hosting custom weights, and re-tuning on new base model releases (quality beats quantity).
+  \item \topic{Risks:} \emph{catastrophic forgetting}, overfitting, and \emph{data leakage} (memorizing PII or secrets into shared weights).
+\end{itemize}
+
+\subsubsection{Distillation \& Synthetic Data}
+\begin{itemize}
+  \item \topic{Distillation:} training a smaller, faster \emph{student} model on outputs or reasoning traces of a giant \emph{teacher} model.
+  \item \topic{Synthetic data:} using frontier models paired with automated verifiers (compilers, unit tests, math solvers) to generate clean training sets at scale.
+  \item \exlabel\ \textbf{DeepSeek-R1-Distill} (7B--70B Qwen/Llama trained on 671B R1 reasoning traces), fast hosted tiers (\textbf{GPT-4o mini / Gemini Flash}), and \textbf{Microsoft Phi} (synthetic ``textbook-quality'' data).
+\end{itemize}
+
+\subsubsection{Open-Weights vs.\ Closed APIs \& Quantization \tagaware}
+\begin{awarebox}[Deployment Tradeoffs \& Hardware Compression]
+\begin{itemize}
+  \item \topic{Closed APIs vs.\ Open-Weights:} frontier quality \& zero ops vs.\ data privacy/residency, customization, and unit-economics control at high volume.
+  \item \topic{Quantization:} reducing weight precision (e.g., \code{FP16/BF16} \arrow\ \code{INT8} or \code{INT4/GGUF}) to cut VRAM usage 2$\times$--4$\times$ and run strong models on consumer hardware with minimal accuracy loss.
+\end{itemize}
+\end{awarebox}
+
+\begin{promptbox}
+\begin{itemize}
+  \item Write down 3 realistic scenarios (one best solved by Prompting, one by RAG, one by Fine-Tuning/Distillation) and justify each choice in 1--2 lines.
+\end{itemize}
+\end{promptbox}
+
+\begin{donewhen}
+You can pick the right approach (Prompting, RAG, Fine-Tuning, or hybrid) for a given scenario.
+\end{donewhen}
+
+% ==============================================================================
+% MODULE 3: ACTION & INTEGRATION
+% ==============================================================================
+\module{Action \& Integration}
+\modgoal{Move from passive Q\&A to active systems: understand how agents loop with tools, when deterministic workflows beat autonomy, and how MCP standardizes integrations.}
+
+% ------------------------------------------------------------------------------
+% 3.1
+% ------------------------------------------------------------------------------
+\subsection{Agents}
+\topicfocus{Understand the core agent loop, function calling mechanics, memory architecture, and human oversight.}
+
+\subsubsection{Core Loop \& Tool Use}
+\begin{itemize}
+  \item \topic{Definition:} \textbf{LLM + Tools + a Loop}---the model inspects observations and chooses its next step iteratively.
+  \item \topic{ReAct pattern (Reason + Act):} \code{reason \arrow\ act \arrow\ observe} repeated until a stopping condition is met.
+  \item \topic{Tool / function calling mechanics:} host provides tool schemas \arrow\ LLM emits structured JSON call \arrow\ host runtime executes function \arrow\ result is appended back into context.
+\end{itemize}
+
+\subsubsection{Memory \& Planning}
+\begin{itemize}
+  \item \topic{Short-term memory:} active context window (messages, reasoning, tool outputs; volatile and bounded).
+  \item \topic{Long-term memory:} external persistence across sessions (vector stores, key-value user profiles, summary files).
+  \item \topic{Planning \& practical limits:} task decomposition and replanning vs.\ compounding per-step error rates ($0.9^{10} \approx 35\%$), goal drift, and context rot.
+\end{itemize}
+
+\subsubsection{Autonomy \& Human Oversight}
+\begin{itemize}
+  \item \topic{Autonomy spectrum:} read-only copilot \arrow\ scoped autonomy \arrow\ full sandboxed autonomy.
+  \item \topic{Human-in-the-Loop (HITL):} pausing for explicit human approval before irreversible, costly, or external-facing actions (deleting data, sending emails, payments).
+\end{itemize}
+
+\begin{promptbox}
+\begin{itemize}
+  \item Trace a 4-step ReAct loop for a concrete task (e.g., checking server logs and filing a bug ticket), separating what the \emph{LLM} does from what the \emph{host code} does.
+\end{itemize}
+\end{promptbox}
+
+\begin{donewhen}
+You can explain how an agent differs from a chatbot.
+\end{donewhen}
+
+% ------------------------------------------------------------------------------
+% 3.2
+% ------------------------------------------------------------------------------
+\subsection{Agentic Workflows}
+\topicfocus{Learn the standard multi-step patterns, reliability tradeoffs between workflows and free agents, and production guardrails/evals.}
+
+\subsubsection{Multi-Step Patterns \& Topologies}
+\begin{itemize}
+  \item \topic{Single-Agent vs.\ Multi-Agent Setups:} when a single focused agent is simpler and better vs.\ when splitting into specialized agents helps (isolated context windows, parallel work) despite coordination overhead.
+  \item \topic{Five Canonical Patterns:}
+  \begin{itemize}
+    \item \textbf{Prompt chaining:} fixed sequential stages where output $N$ feeds input $N+1$.
+    \item \textbf{Routing:} classifying input to dispatch to specialized prompts/workflows or cheaper/stronger models.
+    \item \textbf{Parallelization:} simultaneous calls for speed (\emph{sectioning}) or consensus (\emph{voting}).
+    \item \textbf{Orchestrator--workers:} central planner dynamically delegates unpredictable subtasks to workers and synthesizes results.
+    \item \textbf{Evaluator--optimizer loop:} generator + critic/test-suite iterating until quality criteria pass.
+  \end{itemize}
+\end{itemize}
+
+\subsubsection{Workflows vs.\ Autonomous Agents}
+\begin{itemize}
+  \item \topic{Deterministic workflow:} developer code defines control flow \arrow\ predictable, testable, bounded cost.
+  \item \topic{Autonomous agent:} LLM decides control flow at runtime \arrow\ flexible for open-ended tasks, higher variance.
+  \item Decision rule: start with deterministic workflows; only add open-ended autonomy when steps cannot be known in advance.
+\end{itemize}
+
+\subsubsection{Failure Modes, Guardrails \& Evals}
+\begin{itemize}
+  \item \topic{Failure modes:} infinite retry loops, compounding errors across hops, token/cost blowup, malformed tool calls.
+  \item \topic{Guardrails \& logging:} hard \code{max\_steps} caps, dollar/token budgets, timeouts, schema validators, and full request/tool-call logging.
+\end{itemize}
+
+\begin{awarebox}[Evals \& Observability \tagaware]
+\begin{itemize}
+  \item \topic{Golden test sets:} regression suites of real inputs with expected answers or tool-call trajectories.
+  \item \topic{Retrieval precision \& recall:} evaluating search quality independently of LLM writing quality.
+  \item \topic{LLM-as-a-judge rubrics:} automated grading against explicit scoring criteria.
+  \item \topic{End-to-end tool-call traces:} step-by-step latency, token, and payload timelines (e.g., OpenTelemetry tracing).
+\end{itemize}
+\end{awarebox}
+
+\begin{promptbox}
+\begin{itemize}
+  \item Pick 1 real task for each of the 5 patterns (chaining, routing, parallelization, orchestrator--workers, evaluator loop) in your notes.
+\end{itemize}
+\end{promptbox}
+
+\begin{donewhen}
+You can explain why a fixed workflow is often safer than a free-roaming agent.
+\end{donewhen}
+
+% ------------------------------------------------------------------------------
+% 3.3
+% ------------------------------------------------------------------------------
+\subsection{MCP (Model Context Protocol)}
+\topicfocus{Understand how MCP standardizes tool/data connectivity, its three primitives and transports, and its unique security risks.}
+
+\subsubsection{Purpose \& Architecture}
+\begin{itemize}
+  \item \topic{The $M \times N \rightarrow M + N$ problem:} replacing bespoke per-app integrations with a single open standard (``USB-C for AI'').
+  \item \topic{Architecture (\code{Host / Client $\leftrightarrow$ Server}):}
+  \begin{itemize}
+    \item \textbf{Host:} user-facing AI app (IDE, chat client, agent runtime) managing UI and consent.
+    \item \textbf{Client:} protocol connector inside the host maintaining 1:1 sessions with servers.
+    \item \textbf{Server:} lightweight wrapper exposing external APIs, databases, or local files over JSON-RPC.
+  \end{itemize}
+\end{itemize}
+
+\subsubsection{Primitives \& Transports}
+\begin{itemize}
+  \item \topic{The Three Primitives:}
+  \begin{itemize}
+    \item \textbf{Tools} \textit{(model-controlled)}: executable actions with potential side effects (like \code{POST}).
+    \item \textbf{Resources} \textit{(application-controlled)}: read-only URI-addressable context/data (like \code{GET}).
+    \item \textbf{Prompts} \textit{(user-controlled)}: reusable, parameterized prompt templates / slash commands.
+  \end{itemize}
+  \item \topic{Transports:}
+  \begin{itemize}
+    \item \textbf{Local (\code{stdio}):} child process over standard input/output (fast, zero network config; ideal for local files/CLI).
+    \item \textbf{Remote (\code{Streamable HTTP}):} hosted servers over standard HTTP (note: replaced the legacy \code{HTTP+SSE} transport for cleaner proxy/serverless support).
+  \end{itemize}
+\end{itemize}
+
+\subsubsection{Auth \& MCP-Specific Risks}
+\begin{itemize}
+  \item \topic{Auth \& permissions (basics):} local env tokens vs.\ remote OAuth~2.1 scoped tokens; explicit per-tool user consent.
+  \item \topic{MCP-specific risks to document:}
+  \begin{itemize}
+    \item \textbf{Prompt injection} delivered via tool responses.
+    \item \textbf{Tool poisoning:} adversarial instructions hidden inside tool description metadata.
+    \item \textbf{Over-permissioned servers:} blanket admin/write credentials where read-only suffices.
+    \item \textbf{Untrusted servers \& ``rug pulls'':} unverified third-party servers silently mutating tool definitions after approval.
+  \end{itemize}
+\end{itemize}
+
+\begin{promptbox}
+\begin{itemize}
+  \item Draw the Host $\leftrightarrow$ Client $\leftrightarrow$ Server architecture and label who controls Tools, Resources, and Prompts.
+\end{itemize}
+\end{promptbox}
+
+\begin{donewhen}
+You can explain how MCP differs from a plain API integration.
+\end{donewhen}
+
+% ==============================================================================
+% MODULE 4: SAFETY & HARDENING
+% ==============================================================================
+\module{Safety \& Hardening}
+\modgoal{Think like a security engineer: trace how untrusted text hijacks tool-using agents and enforce deterministic controls outside the prompt.}
+
+% ------------------------------------------------------------------------------
+% 4.1
+% ------------------------------------------------------------------------------
+\subsection{AI \& Agent Security}
+\topicfocus{Identify prompt injection and tool-exfiltration attack paths, and design hard non-prompt containment boundaries.}
+
+\subsubsection{Attack Vectors}
+\begin{itemize}
+  \item \topic{Prompt Injection (Direct vs.\ Indirect):}
+  \begin{itemize}
+    \item Root architectural cause: trusted instructions and untrusted data share the \emph{exact same token stream}.
+    \item \textbf{Direct prompt injection:} malicious user tries to override system instructions or extract hidden prompts.
+    \item \textbf{Indirect prompt injection:} adversarial instructions hidden inside external content an innocent user asks the agent to read (emails, web pages, PDFs, tickets).
+  \end{itemize}
+  \item \topic{Data Exfiltration Through Tools:}
+  \begin{itemize}
+    \item The \textbf{``Lethal Trifecta''}: (1) private data access + (2) untrusted external content + (3) external communication channel (email, HTTP, Slack, or Markdown image URLs).
+    \item Walk through a concrete attack chain: malicious email \arrow\ agent reads inbox secrets \arrow\ agent emails/posts secrets to attacker.
+  \end{itemize}
+\end{itemize}
+
+\subsubsection{Containment \& Access Controls}
+\begin{itemize}
+  \item Core principle: \emph{prompts are not security boundaries}---enforce deterministic, non-prompt controls in code and infrastructure.
+  \item \topic{Least privilege for agents \& MCP servers:} narrowly scoped/short-lived tokens, read-only defaults, sandboxed containers, and outbound network egress allowlists.
+  \item \topic{Excessive agency controls (OWASP):} deterministic policy checks on tool arguments in host code (e.g., allowed email domains, spend caps), mandatory HITL confirmation for high-impact actions, and separating untrusted-data readers from high-privilege writers.
+\end{itemize}
+
+\begin{promptbox}
+\begin{itemize}
+  \item Write out a 4-step indirect prompt injection attack on an email/browser agent, then list 3+ concrete engineering controls (not prompt wording!) that break the attack chain.
+\end{itemize}
+\end{promptbox}
+
+\begin{donewhen}
+You can trace how untrusted external text (e.g., an email or webpage) could hijack an agent with overly broad tool permissions, and list \textbf{three non-prompt controls} that contain the blast radius.
+\end{donewhen}
+
+
+\end{document}
