@@ -1,0 +1,1351 @@
+\documentclass[8pt, a4paper]{extarticle}
+\usepackage{gatenotes}
+\usepackage{tikz}
+\usepackage{centernot}
+\usepackage{calc}
+\usetikzlibrary{arrows.meta, positioning, shapes, calc, backgrounds}
+
+\begin{document}
+
+	\module{1}{Data Structures - Hashing}
+
+% =====================================================================
+\section{Hashing}
+% =====================================================================
+
+\begin{concept}
+	\textbf{Hashing} is a technique that maps a key to an array index using a \textbf{Hash Function}. The array used to store the keys is called a \textbf{Hash Table}. With a good hash function and a controlled load factor, search, insertion, and deletion take $\mathcal{O}(1)$ expected time.
+
+	\tcbline
+
+	\textbf{Example:} Store the keys $\{10,12,18\}$ in a hash table of size $m=5$ using $h(k)=k\bmod 5$.
+
+	\begin{center}
+		\begin{tikzpicture}[scale=1.05, transform shape,
+			hdr/.style={font=\footnotesize\bfseries, anchor=base},
+			key/.style={font=\small, inner sep=3pt},
+			fnbox/.style={draw, rectangle, fill=gray!8, minimum width=2.40cm, minimum height=0.84cm, font=\small, semithick},
+			idx/.style={font=\footnotesize\ttfamily\color{gray}, anchor=west},
+			arrow/.style={-{Stealth[length=1.7mm, width=1.2mm]}, semithick}
+		]
+			% Column headers (aligned on the same baseline)
+			\node[hdr] at (0.00, 2.46) {Keys};
+			\node[hdr] at (3.16, 2.46) {Hash Function};
+			\node[hdr] at (6.32, 2.46) {Hash Table};
+
+			% Keys domain
+			\draw[semithick, draw=black!50, fill=gray!4, rounded corners=3pt]
+				(-0.52, 0.00) rectangle (0.52, 2.20);
+			\node[key] (k1) at (0.00, 1.72) {$10$};
+			\node[key] (k2) at (0.00, 1.10) {$12$};
+			\node[key] (k3) at (0.00, 0.48) {$18$};
+
+			% Hash function
+			\node[fnbox] (hf) at (3.16, 1.10) {$h(k)=k\bmod 5$};
+
+			% Smooth mapping arrows: Keys -> Hash Function
+			\draw[arrow] (k1.east) to[out=0, in=180] ([yshift=6pt]hf.west);
+			\draw[arrow] (k2.east) -- (hf.west);
+			\draw[arrow] (k3.east) to[out=0, in=180] ([yshift=-6pt]hf.west);
+
+			% Hash table (single crisp outer frame + thin inner dividers)
+			\foreach \i/\val/\bg in {0/10/gray!10, 1//white, 2/12/gray!10, 3/18/gray!10, 4//white} {
+				\fill[\bg] (5.84, 2.20-\i*0.44) rectangle (6.80, 1.76-\i*0.44);
+				\coordinate (s\i) at (5.84, 1.98-\i*0.44);
+				\node[font=\small] at (6.32, 1.98-\i*0.44) {\val};
+				\node[idx] at (6.90, 1.98-\i*0.44) {\i};
+			}
+			\foreach \i in {1,...,4} {
+				\draw[thin, black!55] (5.84, \i*0.44) -- (6.80, \i*0.44);
+			}
+			\draw[semithick] (5.84, 0.00) rectangle (6.80, 2.20);
+
+			% Smooth mapping arrows: Hash Function -> Hash Table
+			\draw[arrow, shorten >=1pt] ([yshift=6pt]hf.east)  to[out=0, in=180] (s0);
+			\draw[arrow, shorten >=1pt] (hf.east)               -- (s2);
+			\draw[arrow, shorten >=1pt] ([yshift=-6pt]hf.east) to[out=0, in=180] (s3);
+		\end{tikzpicture}
+		\captionof{figure}{Mapping keys to hash table slots}\label{fig:hash-intro}
+	\end{center}
+\end{concept}
+
+\begin{gatetip}
+	\textbf{Direct Addressing vs.\ Hashing:}
+
+	A \textbf{Direct-Address Table} stores key $k$ directly at index $k$ ($\mathcal{O}(1)$ worst-case), but fails in two common cases:
+	\begin{itemize}
+		\item \textbf{Large Universe:} $10$-digit phone numbers require $10^{10}$ slots even for $1000$ records.
+		\item \textbf{Non-Integer Keys:} Strings and objects cannot directly serve as array indices.
+	\end{itemize}
+
+	\textbf{Hashing} solves both by mapping keys from a large or non-integer universe $U$ into a compact table of size $m$.
+
+	\tcbline
+
+	\textbf{Example (Non-Integer Key):} 
+	
+	Storing \texttt{"cat"} in a table of size $m=5$ using a simple demonstrative hash function that sums the string's ASCII values:
+
+	\begin{center}
+		\begin{tikzpicture}[scale=1.05, transform shape,
+			hdr/.style={font=\footnotesize\bfseries, anchor=base},
+			keybox/.style={draw=black!50, rectangle, rounded corners=3pt, fill=gray!4, minimum width=1.20cm, minimum height=0.56cm, font=\small, semithick},
+			fnbox/.style={draw, rectangle, fill=gray!8, minimum width=3.10cm, minimum height=0.84cm, font=\small, semithick, inner xsep=6pt},
+			calc/.style={font=\scriptsize, text=black!75, align=center},
+			idx/.style={font=\footnotesize\ttfamily\color{gray}, anchor=west},
+			arrow/.style={-{Stealth[length=1.7mm, width=1.2mm]}, semithick}
+		]
+			% Column headers (aligned on the same baseline)
+			\node[hdr] at (0.00, 2.46) {String Key};
+			\node[hdr] at (3.45, 2.46) {Hash Function};
+			\node[hdr] at (6.95, 2.46) {Hash Table};
+
+			% String key
+			\node[keybox] (k) at (0.00, 1.10) {\texttt{"cat"}};
+
+			% Hash function box + small calculation note below
+			\node[fnbox] (hf) at (3.45, 1.10) {$h(s) = \big(\sum \text{ASCII}\big) \bmod 5$};
+			\node[calc, below=6pt of hf] {%
+				$99 + 97 + 116 = 312$\\[1pt]
+				$312 \bmod 5 = \mathbf{2}$%
+			};
+
+			% Hash table (single crisp outer frame + thin inner dividers)
+			\foreach \i/\val/\bg in {0//white, 1//white, 2/{\texttt{"cat"}}/gray!10, 3//white, 4//white} {
+				\fill[\bg] (6.30, 2.20-\i*0.44) rectangle (7.60, 1.76-\i*0.44);
+				\coordinate (s\i) at (6.30, 1.98-\i*0.44);
+				\node[font=\small] at (6.95, 1.98-\i*0.44) {\val};
+				\node[idx] at (7.70, 1.98-\i*0.44) {\i};
+			}
+			\foreach \i in {1,...,4} {
+				\draw[thin, black!55] (6.30, \i*0.44) -- (7.60, \i*0.44);
+			}
+			\draw[semithick] (6.30, 0.00) rectangle (7.60, 2.20);
+
+			% Mapping arrows
+			\draw[arrow] (k.east) -- (hf.west);
+			\draw[arrow, shorten >=1pt] (hf.east) -- (s2);
+		\end{tikzpicture}
+		\captionof{figure}{Mapping a string key to a hash table index using a simple ASCII-sum hash function}\label{fig:hash-string-example}
+	\end{center}
+\end{gatetip}
+
+\begin{concept}{Hash Functions}
+	A \textbf{Hash Function} maps keys from a universe $U$ into the indices of a hash table of size $m$.
+
+	\boxedformula{h:U\to\{0,1,\dots,m-1\}}
+
+	A good hash function should be:
+	\begin{itemize}
+		\item \textbf{Deterministic:} The same key always gives the same index.
+		\item \textbf{Efficient:} Fast to compute, typically $\mathcal{O}(1)$ for fixed-size keys.
+		\item \textbf{Uniform:} Distributes keys evenly across the table to reduce collisions.
+	\end{itemize}
+\end{concept}
+
+% ---------------------------------------------------------------------
+\subsection{Types of Hash Functions}
+% ---------------------------------------------------------------------
+
+\begin{concept}{1. Division Method}
+	The hash value is the remainder obtained by dividing the key $k$ by the table size $m$.
+
+	\boxedformula{h(k)=k\bmod m}
+
+	Preferably, choose $m$ as a prime number not close to a power of $2$ or $10$ to reduce patterns in the hash values.
+
+	\tcbline
+
+\textbf{Example:} For $m=7$:
+	{\large
+	\[
+		\begin{aligned}
+			h(15) &= 15 \bmod 7 = \boxed{1} \\
+			h(25) &= 25 \bmod 7 = \boxed{4} \\
+			h(40) &= 40 \bmod 7 = \boxed{5}
+		\end{aligned}
+	\]}
+\end{concept}
+
+\begin{concept}{2. Multiplication Method}
+	Multiply the key $k$ by a constant $A$ ($0<A<1$), take the fractional part, multiply it by $m$, and round down.
+
+	\boxedformula{h(k)=\lfloor m \times (kA\bmod 1)\rfloor}
+
+	\begin{itemize}
+		\item \textbf{Knuth's Choice:} Donald Knuth suggests $A\approx(\sqrt{5}-1)/2\approx 0.618$ (conjugate of the golden ratio), since it scatters consecutive or patterned keys most uniformly across $[0,1)$ and avoids clustering.
+		\item Unlike the division method, $m$ need not be prime and is often chosen as a power of $2$.
+	\end{itemize}
+
+	\tcbline
+
+	\textbf{Example:} For $m=16$ and $A=0.618$:
+	{\large
+	\[
+		\begin{aligned}
+			50 \times 0.618 &= 30.\mathbf{9}  &&\implies h(50) = \lfloor 16 \times 0.9  \rfloor = \lfloor 14.4 \rfloor = \boxed{14} \\
+			25 \times 0.618 &= 15.\mathbf{45} &&\implies h(25) = \lfloor 16 \times 0.45 \rfloor = \lfloor 7.2  \rfloor = \boxed{7}
+		\end{aligned}
+	\]}
+\end{concept}
+
+\begin{concept}{3. Mid-Square Method}
+	Square the key $k$ and extract the middle digits or bits of $k^2$ to obtain the hash value. Choose the number of extracted digits according to the table size.
+
+	\tcbline
+
+	\textbf{Example:} For $m=100$, extract the middle two digits:
+{\large
+	\[
+		\begin{aligned}
+			67^2 &= 4\mathbf{48}9 \implies h(67) = \boxed{48} \\
+			45^2 &= 2\mathbf{02}5 \implies h(45) = \boxed{2}
+		\end{aligned}
+	\]}
+\end{concept}
+
+\begin{concept}{4. Folding Method}
+	Divide the key into equal-sized parts and combine them using addition or XOR. Apply $\bmod m$ to keep the result within the table range.
+
+	\tcbline
+
+	\textbf{Example:} For $m=100$ (splitting into two-digit parts):
+	{\large
+	\[
+		\begin{aligned}
+			h(123456) &= (12 + 34 + 56) \bmod 100 = 102 \bmod 100 = \boxed{2} \\
+			h(213415) &= (21 + 34 + 15) \bmod 100 = 70 \bmod 100 = \boxed{70}
+		\end{aligned}
+	\]}
+\end{concept}
+
+\begin{gatetip}
+	\textbf{Universal Hashing:}
+
+	Any fixed hash function has a specific set of keys that can all land on the same index, causing many \textbf{collisions} (two distinct keys mapping to the same slot) and slowing search down to $\mathcal{O}(n)$.
+
+	\textbf{Universal Hashing} chooses a hash function $h$ randomly from a family $\mathcal{H}$, such that any two distinct keys $x,y\in U$ collide with probability no worse than pure random placement into $m$ slots:
+
+	\boxedformula{
+		\Pr_{h\in\mathcal{H}}[h(x)=h(y)]\leq\frac{1}{m}
+	}
+
+	Because the choice of $h$ is randomized, \emph{any} fixed input set achieves $\mathcal{O}(1+n/m)$ expected search time (which is $\mathbf{\mathcal{O}(1)}$ whenever the table size $m$ is proportional to the number of stored keys $n$).
+
+	\tcbline
+
+	\textbf{Example:} A standard universal family uses a prime $p$ larger than all keys, with randomly chosen $a\in\{1,\dots,p-1\}$ and $b\in\{0,\dots,p-1\}$:
+	{\large
+	\[
+		h_{a,b}(k)=((ak+b)\bmod p)\bmod m
+	\]}
+
+	For $m=5$, the fixed function $k\bmod 5$ maps all keys $\{5,10,15\}$ to slot $0$. Choosing $p=17$, $a=4$, and $b=1$ instead gives:
+	{ \large
+	\[
+		h_{4,1}(5)=\boxed{4}\qquad
+		h_{4,1}(10)=\boxed{2}\qquad
+		h_{4,1}(15)=\boxed{0}
+	\]}
+\end{gatetip}
+
+\begin{gatetip}
+	\textbf{Perfect Hashing (Static Keys):}
+
+	Perfect Hashing provides collision-free storage for a fixed set of keys, guaranteeing $\mathcal{O}(1)$ worst-case lookup. 
+	
+	A single-level construction uses $\mathcal{O}(n^2)$ space. Two-Level Perfect Hashing reduces this to $\mathcal{O}(n)$:
+
+	\begin{enumerate}
+		\item \textbf{Level 1:} Hash all $n$ keys into a primary table of size $m=n$ using a universal hash function $h$.
+		\item \textbf{Level 2:} For each bucket containing $n_i$ keys, create a secondary table of size $m_i=n_i^2$ and pick a collision-free hash function $h_i$.
+	\end{enumerate}
+
+	The expected total secondary space is $\mathbb{E}[\sum_i n_i^2]<2n$. By choosing a suitable $h$, the total space is kept linear.
+
+	\boxedformula{
+		\text{Worst-Case Lookup: } \mathcal{O}(1)
+		\qquad\qquad
+		\text{Total Space: } \mathcal{O}(n)
+	}
+
+	\tcbline
+
+	\begin{center}
+		\captionsetup{justification=centering}
+		\begin{tikzpicture}[scale=1.1, transform shape,
+			hdr/.style={font=\footnotesize\bfseries, anchor=base},
+			idx/.style={font=\scriptsize\ttfamily\color{gray}},
+			lbl/.style={font=\scriptsize},
+			arrow/.style={-{Stealth[length=1.7mm, width=1.2mm]}, semithick}
+		]
+			% Column headers
+			\node[hdr]                   at (0.36, 2.76) {Level 1 ($h$)};
+			\node[hdr]                   at (3.30, 2.76) {Level 2 Tables};
+			\node[hdr, anchor=base west] at (4.88, 2.76) {Size ($m_i = n_i^2$)};
+
+			% Primary table (m = 5)
+			\foreach \i/\bg in {0/gray!8, 1/white, 2/gray!8, 3/white, 4/gray!8} {
+				\fill[\bg] (0.00, 2.50-\i*0.50) rectangle (0.72, 2.00-\i*0.50);
+				\node[idx, anchor=east] at (-0.10, 2.25-\i*0.50) {\i};
+			}
+			\foreach \i in {1,...,4} {
+				\draw[thin, black!55] (0.00, \i*0.50) -- (0.72, \i*0.50);
+			}
+			\draw[semithick] (0.00, 0.00) rectangle (0.72, 2.50);
+
+			% Empty primary slots
+			\node[font=\footnotesize, text=black!45] at (0.36, 1.75) {$\times$};
+			\node[font=\footnotesize, text=black!45] at (0.36, 0.75) {$\times$};
+
+			% Pointer dots & arrows to Level 2 tables
+			\foreach \yc/\fn in {2.25/h_0, 1.25/h_2, 0.25/h_4} {
+				\fill (0.36, \yc) circle (1.5pt);
+				\draw[arrow] (0.36, \yc) -- (2.04, \yc)
+					node[midway, above=1.5pt, lbl, xshift=4pt]{$\fn$};
+			}
+
+			% Secondary table 0: n_0 = 1 -> m_0 = 1 ({10})
+			\fill[gray!10] (2.06, 2.05) rectangle (2.68, 2.45);
+			\draw[semithick] (2.06, 2.05) rectangle (2.68, 2.45);
+			\node[font=\small] at (2.37, 2.25) {$10$};
+			\node[idx]         at (2.37, 1.88) {0};
+			\node[lbl, anchor=west] at (4.88, 2.25) {$n_0 = 1 \;\Rightarrow\; m_0 = 1$};
+
+			% Secondary table 2: n_2 = 2 -> m_2 = 4 ({12, 22})
+			\foreach \j/\val/\bg in {0//white, 1/12/gray!10, 2//white, 3/22/gray!10} {
+				\fill[\bg] (2.06+\j*0.62, 1.05) rectangle (2.68+\j*0.62, 1.45);
+				\node[font=\small] at (2.37+\j*0.62, 1.25) {\val};
+				\node[idx]         at (2.37+\j*0.62, 0.88) {\j};
+			}
+			\foreach \j in {1,2,3} {
+				\draw[thin, black!55] (2.06+\j*0.62, 1.05) -- (2.06+\j*0.62, 1.45);
+			}
+			\draw[semithick] (2.06, 1.05) rectangle (4.54, 1.45);
+			\node[lbl, anchor=west] at (4.88, 1.25) {$n_2 = 2 \;\Rightarrow\; m_2 = 4$};
+
+			% Secondary table 4: n_4 = 2 -> m_4 = 4 ({19, 29})
+			\foreach \j/\val/\bg in {0/19/gray!10, 1//white, 2/29/gray!10, 3//white} {
+				\fill[\bg] (2.06+\j*0.62, 0.05) rectangle (2.68+\j*0.62, 0.45);
+				\node[font=\small] at (2.37+\j*0.62, 0.25) {\val};
+				\node[idx]         at (2.37+\j*0.62, -0.12) {\j};
+			}
+			\foreach \j in {1,2,3} {
+				\draw[thin, black!55] (2.06+\j*0.62, 0.05) -- (2.06+\j*0.62, 0.45);
+			}
+			\draw[semithick] (2.06, 0.05) rectangle (4.54, 0.45);
+			\node[lbl, anchor=west] at (4.88, 0.25) {$n_4 = 2 \;\Rightarrow\; m_4 = 4$};
+		\end{tikzpicture}
+		\captionof{figure}{Two-level Perfect Hashing for $n = 5$ static keys $\{10, 12, 19, 22, 29\}$: zero collisions across $\sum n_i^2 = 9$ secondary slots}\label{fig:perfect-hashing}
+	\end{center}
+\end{gatetip}
+
+
+% ---------------------------------------------------------------------
+\subsection{Collisions}
+% ---------------------------------------------------------------------
+
+\begin{concept}
+	A \textbf{Collision} occurs when two distinct keys map to the same hash table slot:
+
+	\boxedformula{h(k_1)=h(k_2)\qquad\text{for }k_1\neq k_2}
+
+	Whenever the key universe is larger than the table ($|U|>m$), the \textbf{Pigeonhole Principle} guarantees that collisions are unavoidable. If too many stored keys collide at the same slot, search time degrades from $\mathcal{O}(1)$ to $\mathcal{O}(n)$.
+
+	\tcbline
+
+	\textbf{Example:} Insert $\{12,22,18\}$ into a table of size $m=5$ using $h(k)=k\bmod 5$. Both $12$ and $22$ map to slot $2$, causing a collision.
+
+\begin{center}
+		\captionsetup{justification=centering}
+		\begin{tikzpicture}[scale=1.05, transform shape,
+			hdr/.style={font=\footnotesize\bfseries, anchor=base},
+			key/.style={font=\small, inner sep=3pt},
+			fnbox/.style={draw, rectangle, fill=gray!8, minimum width=2.40cm, minimum height=0.84cm, font=\small, semithick},
+			idx/.style={font=\footnotesize\ttfamily\color{gray}, anchor=west},
+			note/.style={font=\scriptsize, align=left},
+			arrow/.style={-{Stealth[length=1.7mm, width=1.2mm]}, semithick}
+		]
+			% Column headers (aligned on the same baseline)
+			\node[hdr] at (0.00, 2.46) {Keys};
+			\node[hdr] at (3.16, 2.46) {Hash Function};
+			\node[hdr] at (6.32, 2.46) {Hash Table};
+
+			% Keys domain
+			\draw[semithick, draw=black!50, fill=gray!4, rounded corners=3pt]
+				(-0.52, 0.00) rectangle (0.52, 2.20);
+			\node[key] (k1) at (0.00, 1.72) {$12$};
+			\node[key] (k2) at (0.00, 1.10) {$22$};
+			\node[key] (k3) at (0.00, 0.48) {$18$};
+
+			% Hash function
+			\node[fnbox] (hf) at (3.16, 1.10) {$h(k)=k\bmod 5$};
+
+			% Arrows: Keys -> Hash Function (dashed path tracks colliding key 22)
+			\draw[arrow]         (k1.east) to[out=0, in=180] ([yshift=7pt]hf.west);
+			\draw[arrow, dashed] (k2.east) -- (hf.west);
+			\draw[arrow]         (k3.east) to[out=0, in=180] ([yshift=-7pt]hf.west);
+
+			% Hash table (crisp outer frame + thin inner dividers)
+			\foreach \i/\val/\bg in {0//white, 1//white, 2/12/gray!18, 3/18/gray!10, 4//white} {
+				\fill[\bg] (5.84, 2.20-\i*0.44) rectangle (6.80, 1.76-\i*0.44);
+				\coordinate (s\i) at (5.84, 1.98-\i*0.44);
+				\node[font=\small] at (6.32, 1.98-\i*0.44) {\val};
+				\node[idx] at (6.90, 1.98-\i*0.44) {\i};
+			}
+			\foreach \i in {1,...,4} {
+				\draw[thin, black!55] (5.84, \i*0.44) -- (6.80, \i*0.44);
+			}
+			\draw[semithick] (5.84, 0.00) rectangle (6.80, 2.20);
+
+			% Arrows: Hash Function -> Hash Table (12 & 22 converge into a single tip at s2)
+			\draw[semithick, dashed]     (hf.east)              -- ([xshift=-1.4mm]s2);
+			\draw[arrow, shorten >=1pt]  ([yshift=7pt]hf.east)  to[out=0, in=180] (s2);
+			\draw[arrow, shorten >=1pt]  ([yshift=-7pt]hf.east) to[out=0, in=180] (s3);
+
+			% Collision callout (excluded from bounding box so the 3 columns stay centered)
+			\begin{scope}[overlay]
+				\draw[arrow, black!75] (7.66, 1.10) -- (7.24, 1.10);
+				\node[note, anchor=west] at (7.72, 1.10)
+					{\textbf{Collision}\\$h(12)=h(22)=2$};
+			\end{scope}
+		\end{tikzpicture}
+		\captionof{figure}{Collision at slot $2$ when inserting $22$ (dashed path) after $12$}\label{fig:hash-collision}
+	\end{center}
+\end{concept}
+
+\begin{concept}{Load Factor ($\alpha$)}
+	The \textbf{Load Factor} measures how full a hash table is---the average number of keys stored per slot:
+
+	\boxedformula{
+		\alpha=\frac{n}{m}
+		\qquad(n=\text{stored keys},\quad m=\text{table slots})
+	}
+
+	As $\alpha$ increases, collisions become more frequent and average search and insertion times grow. Keeping $\alpha$ bounded is essential for maintaining $\mathcal{O}(1)$ expected performance.
+\end{concept}
+
+\newpage
+% ---------------------------------------------------------------------
+\subsection{Collision Resolution}
+% ---------------------------------------------------------------------
+
+\begin{concept}
+	Collisions are handled using two main techniques:
+\begin{center}
+		\captionsetup{justification=centering}
+		\begin{tikzpicture}[scale=1.05, transform shape,
+			root/.style={font=\small\bfseries, anchor=east},
+			cat/.style={font=\small\bfseries, align=left, anchor=west},
+			leaf/.style={font=\small, anchor=west},
+			arrow/.style={-{Stealth[length=1.7mm, width=1.2mm]}, semithick}
+		]
+			% Root (left)
+			\node[root] (root) at (0, 0) {Collision Resolution};
+			\coordinate[right=0.45cm of root.east] (j1);
+
+			% Main approaches (middle)
+			\node[cat] (sc) at ([xshift=0.45cm, yshift= 0.70cm]j1)
+				{Separate Chaining\\{\footnotesize\normalfont\color{black!70}(Open Hashing)}};
+			\node[cat] (oa) at ([xshift=0.45cm, yshift=-0.70cm]j1)
+				{Open Addressing\\{\footnotesize\normalfont\color{black!70}(Closed Hashing)}};
+
+			% Probing methods (right)
+			\coordinate[right=0.45cm of oa.east] (j2);
+			\node[leaf] (lp) at ([xshift=0.45cm, yshift= 0.55cm]j2) {Linear Probing};
+			\node[leaf] (qp) at ([xshift=0.45cm, yshift= 0.00cm]j2) {Quadratic Probing};
+			\node[leaf] (dh) at ([xshift=0.45cm, yshift=-0.55cm]j2) {Double Hashing};
+
+			% Connectors (left to right)
+			\draw[semithick] (root.east) -- (j1);
+			\draw[arrow] (j1) |- (sc.west);
+			\draw[arrow] (j1) |- (oa.west);
+
+			\draw[semithick] (oa.east) -- (j2);
+			\draw[arrow] (j2) |- (lp.west);
+			\draw[arrow] (j2) -- (qp.west);
+			\draw[arrow] (j2) |- (dh.west);
+		\end{tikzpicture}
+		\captionof{figure}{Classification of collision resolution techniques}\label{fig:hash-resolution-types}
+	\end{center}
+\end{concept}
+
+% ---------------------------------------------------------------------
+\subsubsection{Separate Chaining (Open Hashing)}
+% ---------------------------------------------------------------------
+
+\begin{concept}
+	In \textbf{Separate Chaining}, each hash table slot stores a pointer to a linked list (chain) holding all keys that hash to that slot.
+
+	\begin{itemize}
+		\item \textbf{Insertion:} Compute $h(k)$ and insert the key at the head of its chain.
+		\item \textbf{Search:} Compute $h(k)$ and scan the corresponding chain.
+		\item \textbf{Deletion:} Locate the key in its chain and unlink its node.
+	\end{itemize}
+
+	\boxedformula{
+		\text{Load Factor: } \alpha=\frac{n}{m}\;(\alpha\ge 0)
+		\qquad\qquad
+		\text{Space: } \mathcal{O}(m+n)
+	}
+
+	Here, $\alpha$ equals the average chain length (values $\alpha>1$ are allowed), and space covers the $m$ table slots plus $n$ list nodes.
+
+	\tcbline
+
+	\textbf{Example:} Insert $\{10,22,12,18,7\}$ at the head of their chains using $h(k)=k\bmod 5$.
+
+	\begin{center}
+		\captionsetup{justification=centering}
+		\begin{tikzpicture}[scale=1.05, transform shape,
+			hdr/.style={font=\footnotesize\bfseries, anchor=base},
+			idx/.style={font=\scriptsize\ttfamily\color{gray}},
+			arrow/.style={-{Stealth[length=1.7mm, width=1.2mm]}, semithick}
+		]
+			% Column headers
+			\node[hdr] at (0.36, 2.76) {Hash Table};
+			\node[hdr] at (3.49, 2.76) {Chains};
+
+			% Hash table (m = 5)
+			\foreach \i/\bg in {0/gray!8, 1/white, 2/gray!8, 3/gray!8, 4/white} {
+				\fill[\bg] (0.00, 2.50-\i*0.50) rectangle (0.72, 2.00-\i*0.50);
+				\node[idx, anchor=east] at (-0.10, 2.25-\i*0.50) {\i};
+			}
+			\foreach \i in {1,...,4} {
+				\draw[thin, black!55] (0.00, \i*0.50) -- (0.72, \i*0.50);
+			}
+			\draw[semithick] (0.00, 0.00) rectangle (0.72, 2.50);
+
+			% Empty slots (NULL)
+			\node[font=\footnotesize, text=black!45] at (0.36, 1.75) {$\times$};
+			\node[font=\footnotesize, text=black!45] at (0.36, 0.25) {$\times$};
+
+			% Slot 0: 10
+			\fill (0.36, 2.25) circle (1.5pt);
+			\draw[arrow, shorten >=1pt] (0.36, 2.25) -- (1.52, 2.25);
+			\fill[gray!6] (1.52, 2.04) rectangle (2.14, 2.46);
+			\draw[thin, black!55] (2.14, 2.04) -- (2.14, 2.46);
+			\draw[semithick] (1.52, 2.04) rectangle (2.46, 2.46);
+			\node[font=\small] at (1.83, 2.25) {$10$};
+			\node[font=\footnotesize, text=black!45] at (2.30, 2.25) {$\times$};
+
+			% Slot 2: 7 -> 12 -> 22
+			\fill (0.36, 1.25) circle (1.5pt);
+			\draw[arrow, shorten >=1pt] (0.36, 1.25) -- (1.52, 1.25);
+
+			\foreach \x/\val in {1.52/7, 3.02/12} {
+				\fill[gray!6] (\x, 1.04) rectangle (\x+0.62, 1.46);
+				\draw[thin, black!55] (\x+0.62, 1.04) -- (\x+0.62, 1.46);
+				\draw[semithick] (\x, 1.04) rectangle (\x+0.94, 1.46);
+				\node[font=\small] at (\x+0.31, 1.25) {$\val$};
+				\fill (\x+0.78, 1.25) circle (1.5pt);
+				\draw[arrow, shorten >=1pt] (\x+0.78, 1.25) -- (\x+1.50, 1.25);
+			}
+			\fill[gray!6] (4.52, 1.04) rectangle (5.14, 1.46);
+			\draw[thin, black!55] (5.14, 1.04) -- (5.14, 1.46);
+			\draw[semithick] (4.52, 1.04) rectangle (5.46, 1.46);
+			\node[font=\small] at (4.83, 1.25) {$22$};
+			\node[font=\footnotesize, text=black!45] at (5.30, 1.25) {$\times$};
+
+			% Slot 3: 18
+			\fill (0.36, 0.75) circle (1.5pt);
+			\draw[arrow, shorten >=1pt] (0.36, 0.75) -- (1.52, 0.75);
+			\fill[gray!6] (1.52, 0.54) rectangle (2.14, 0.96);
+			\draw[thin, black!55] (2.14, 0.54) -- (2.14, 0.96);
+			\draw[semithick] (1.52, 0.54) rectangle (2.46, 0.96);
+			\node[font=\small] at (1.83, 0.75) {$18$};
+			\node[font=\footnotesize, text=black!45] at (2.30, 0.75) {$\times$};
+		\end{tikzpicture}
+		\captionof{figure}{Separate Chaining with head insertion ($\times$ denotes \texttt{NULL})}\label{fig:hash-chaining}
+	\end{center}
+\end{concept}
+
+\begin{concept}{Time Complexity of Separate Chaining}
+	Under uniform hashing, the average chain length is $\alpha=n/m$.
+
+
+	\begin{center}
+		\renewcommand{\arraystretch}{1.4}
+		\begin{tabular}{lcc}
+			\toprule
+			\textbf{Operation} & \textbf{Expected Time} & \textbf{Worst-Case Time} \\
+			\midrule
+			Insertion (at head) & $\mathcal{O}(1)$ & $\mathcal{O}(1)$ \\
+			Successful Search & $\Theta(1+\alpha)$ & $\mathcal{O}(n)$ \\
+			Unsuccessful Search & $\Theta(1+\alpha)$ & $\mathcal{O}(n)$ \\
+			Deletion (by key) & $\Theta(1+\alpha)$ & $\mathcal{O}(n)$ \\
+			\bottomrule
+		\end{tabular}
+	\end{center}
+
+	Head insertion takes $\mathcal{O}(1)$ time when no duplicate check is needed. The worst case occurs when all $n$ keys hash to a single slot.
+
+\end{concept}
+
+\begin{gatetip}
+	\textbf{Deletion with a Given Node Pointer:}
+	\begin{itemize}
+		\item \textbf{Doubly Linked List:} $\mathcal{O}(1)$ deletion (direct access to predecessor).
+		\item \textbf{Singly Linked List:} Must traverse the chain to find the predecessor---$\Theta(1+\alpha)$ expected, $\mathcal{O}(n)$ worst-case.
+	\end{itemize}
+\end{gatetip}
+
+\begin{gatetip}
+	\textbf{Sorted vs.\ Unsorted Chains:}
+
+	\begin{itemize}
+		\item \textbf{Unsorted Chain:} Head insertion takes $\mathcal{O}(1)$, while an unsuccessful search scans the entire chain.
+		\item \textbf{Sorted Chain:} Insertion takes $\Theta(1+\alpha)$ expected time, but an unsuccessful search stops early once a larger key is seen (roughly half as many comparisons for uniformly distributed queries).
+	\end{itemize}
+\end{gatetip}
+
+% ---------------------------------------------------------------------
+\subsubsection{Open Addressing (Closed Hashing)}
+% ---------------------------------------------------------------------
+
+\begin{concept}
+	In \textbf{Open Addressing}, all keys are stored directly inside the hash table without linked lists. When a collision occurs, alternative slots are checked using a \textbf{Probe Sequence}:
+
+	\boxedformula{h(k,i)\qquad i=0,1,\dots,m-1}
+
+	where $i$ is the probe number.
+
+	\begin{itemize}
+		\item \textbf{Insertion:} Probe until an empty (or deleted) slot is found.
+		\item \textbf{Search:} Follow the same probe sequence until the key is found, an empty slot is reached, or all $m$ slots are checked.
+	\end{itemize}
+
+	\boxedformula{
+		\text{Load Factor: } 0\le\alpha\le 1
+		\qquad\qquad
+		\text{Space: } \mathcal{O}(m)
+	}
+
+	Each slot stores at most one key, so the table cannot hold more than $m$ keys and performance degrades rapidly as $\alpha\to 1$.
+\end{concept}
+
+\begin{concept}{1. Linear Probing}
+	On collision, check consecutive slots one by one, wrapping around the end of the table:
+
+	\boxedformula{h(k,i)=(h'(k)+i)\bmod m}
+
+	\begin{itemize}
+		\item Guaranteed to visit all $m$ slots before repeating.
+		\item \textbf{Primary Clustering:} Consecutive occupied slots merge into long contiguous blocks, increasing probe lengths.
+	\end{itemize}
+
+	\tcbline
+
+	\textbf{Example:} Insert $\{15,22,16,29\}$ into a table of size $m=7$ using $h'(k)=k\bmod 7$.
+
+	\noindent
+	\begin{minipage}[c]{0.53\linewidth}
+		\centering
+		\renewcommand{\arraystretch}{1.4}
+		\begin{tabular}{cclc}
+			\toprule
+			\textbf{Key} & $h'(k)$ & \textbf{Probe Sequence} & \textbf{Final} \\
+			\midrule
+			$15$ & $1$ & $1$ & $1$ \\
+			$22$ & $1$ & $1\to 2$ & $2$ \\
+			$16$ & $2$ & $2\to 3$ & $3$ \\
+			$29$ & $1$ & $1\to 2\to 3\to 4$ & $4$ \\
+			\bottomrule
+		\end{tabular}
+	\end{minipage}%
+	\hfill
+	\begin{minipage}[c]{0.44\linewidth}
+		\centering
+		\captionsetup{justification=centering}
+		\begin{tikzpicture}[scale=1.0, transform shape,
+			hdr/.style={font=\footnotesize\bfseries, anchor=base},
+			idx/.style={font=\scriptsize\ttfamily\color{gray}, anchor=east},
+			probe/.style={-{Stealth[length=1.4mm, width=1.1mm]}, semithick, dashed},
+			lbl/.style={font=\scriptsize, align=right}
+		]
+			\node[hdr] at (0.45, 3.16) {Hash Table};
+
+			% Vertical hash table (m = 7)
+			\foreach \i/\val/\bg in {0//white, 1/15/gray!8, 2/22/gray!8, 3/16/gray!8, 4/29/gray!18, 5//white, 6//white} {
+				\fill[\bg] (0.00, 2.94-\i*0.42) rectangle (0.90, 2.52-\i*0.42);
+				\node[font=\small] at (0.45, 2.73-\i*0.42) {\val};
+				\node[idx] at (-0.10, 2.73-\i*0.42) {\i};
+			}
+			\foreach \i in {1,...,6} {
+				\draw[thin, black!55] (0.00, \i*0.42) -- (0.90, \i*0.42);
+			}
+			\draw[semithick] (0.00, 0.00) rectangle (0.90, 2.94);
+
+			% Primary cluster bracket (slots 1..4)
+			\draw[semithick] (-0.42, 2.52) -- (-0.54, 2.52) -- (-0.54, 0.84) -- (-0.42, 0.84);
+			\node[lbl, anchor=east] at (-0.60, 1.68) {\textbf{Primary}\\\textbf{Cluster}};
+
+			% Probe arrows for 29: 1 -> 2 -> 3 -> 4
+			\draw[probe] (0.92, 2.31) to[bend left=55] (0.92, 1.89);
+			\draw[probe] (0.92, 1.89) to[bend left=55] (0.92, 1.47);
+			\draw[probe] (0.92, 1.47) to[bend left=55] (0.92, 1.05);
+			\node[font=\scriptsize, anchor=west, align=left] at (1.24, 1.68) {Probe $29$};
+		\end{tikzpicture}
+		\captionof{figure}{Linear Probing and primary clustering}\label{fig:hash-linear-probing}
+	\end{minipage}
+\end{concept}
+
+\begin{concept}{2. Quadratic Probing}
+	On collision, probe slots using quadratic offsets from the initial slot:
+
+	\boxedformula{h(k,i)=(h'(k)+c_1i+c_2i^2)\bmod m}
+
+	A standard choice is $c_1=0, c_2=1$, giving $\boxed{h(k,i)=(h'(k)+i^2)\bmod m}$
+
+	\begin{itemize}
+		\item Eliminates primary clustering, but may fail to probe every slot in the table.
+		\item \textbf{Secondary Clustering:} Keys with the same initial slot still follow the identical probe sequence.
+		\item \textbf{Empty-Slot Guarantee:} For $h(k,i)=(h'(k)+i^2)\bmod m$, an empty slot is guaranteed if $m$ is an odd prime and $\alpha\le 0.5$ before insertion.
+	\end{itemize}
+
+	\tcbline
+
+	\textbf{Example:} Insert $\{15,22,29\}$ into a table of size $m=7$ using $h(k,i)=(k\bmod 7+i^2)\bmod 7$.
+
+	\noindent
+	\begin{minipage}[c]{0.55\linewidth}
+		\centering
+		\renewcommand{\arraystretch}{1.4}
+		\begin{tabular}{cclc}
+			\toprule
+			\textbf{Key} & $h'(k)$ & \textbf{Probe Sequence} & \textbf{Final} \\
+			\midrule
+			$15$ & $1$ & $1$ & $1$ \\
+			$22$ & $1$ & $1\to 2$ & $2$ \\
+			$29$ & $1$ & $1\to 2\to 5$ & $5$ \\
+			\bottomrule
+		\end{tabular}
+
+		{\small For key $29$, slots $1$ and $2$ are full:
+		\[
+			h(29,2)=(1+2^2)\bmod 7=\boxed{5}
+		\]}
+	\end{minipage}%
+	\hfill
+	\begin{minipage}[c]{0.42\linewidth}
+		\centering
+		\captionsetup{justification=centering}
+		\begin{tikzpicture}[scale=1.0, transform shape,
+			hdr/.style={font=\footnotesize\bfseries, anchor=base},
+			idx/.style={font=\scriptsize\ttfamily\color{gray}, anchor=east},
+			probe/.style={-{Stealth[length=1.4mm, width=1.1mm]}, semithick, dashed}
+		]
+			\node[hdr] at (0.45, 3.16) {Hash Table};
+
+			% Vertical hash table (m = 7)
+			\foreach \i/\val/\bg in {0//white, 1/15/gray!8, 2/22/gray!8, 3//white, 4//white, 5/29/gray!18, 6//white} {
+				\fill[\bg] (0.00, 2.94-\i*0.42) rectangle (0.90, 2.52-\i*0.42);
+				\node[font=\small] at (0.45, 2.73-\i*0.42) {\val};
+				\node[idx] at (-0.10, 2.73-\i*0.42) {\i};
+			}
+			\foreach \i in {1,...,6} {
+				\draw[thin, black!55] (0.00, \i*0.42) -- (0.90, \i*0.42);
+			}
+			\draw[semithick] (0.00, 0.00) rectangle (0.90, 2.94);
+
+			% Probe arrows for 29: 1 -> 2 -> 5
+			\draw[probe] (0.92, 2.31) to[bend left=55] node[right=2pt, font=\scriptsize]{$i=1$} (0.92, 1.89);
+			\draw[probe] (0.92, 1.85) to[bend left=45] node[right=2pt, font=\scriptsize]{$i=2$} (0.92, 0.63);
+		\end{tikzpicture}
+		\captionof{figure}{Quadratic Probing for key $29$}\label{fig:hash-quadratic-probing}
+	\end{minipage}
+\end{concept}
+
+\begin{concept}{3. Double Hashing}
+	Uses two hash functions: $h_1(k)$ gives the initial slot and $h_2(k)$ gives the key-dependent step size:
+
+	\boxedformula{h(k,i)=(h_1(k)+i\cdot h_2(k))\bmod m}
+
+	Because the step size varies with the key, Double Hashing avoids primary clustering and greatly reduces secondary clustering.
+
+	\tcbline
+
+	\textbf{Choosing $h_2(k)$:} A step size $c=h_2(k)$ visits $\dfrac{m}{\gcd(c,m)}$ distinct slots before repeating. To guarantee that all $m$ slots can be probed:
+
+	\boxedformula{h_2(k)\neq 0,\qquad\gcd(h_2(k),m)=1}
+
+	\begin{itemize}
+		\item \textbf{When $m$ is prime:} Use $h_2(k)=1+(k\bmod(m-1))$ or $h_2(k)=R-(k\bmod R)$ for a prime $R<m$.
+		\item \textbf{When $m=2^p$:} Choose any odd value for $h_2(k)$.
+	\end{itemize}
+
+	\tcbline
+
+	\textbf{Example:} Insert $\{15,22,29\}$ into a table of size $m=7$ using $h_1(k)=k\bmod 7$ and $h_2(k)=5-(k\bmod 5)$.
+
+	\noindent
+	\begin{minipage}[c]{0.57\linewidth}
+		\centering
+		\renewcommand{\arraystretch}{1.4}
+		\begin{tabular}{ccclc}
+			\toprule
+			\textbf{Key} & $h_1(k)$ & $h_2(k)$ & \textbf{Probe Sequence} & \textbf{Final} \\
+			\midrule
+			$15$ & $1$ & $5$ & $1$ & $1$ \\
+			$22$ & $1$ & $3$ & $1\to 4$ & $4$ \\
+			$29$ & $1$ & $1$ & $1\to 2$ & $2$ \\
+			\bottomrule
+		\end{tabular}
+	\end{minipage}%
+	\hfill
+	\begin{minipage}[c]{0.40\linewidth}
+		\centering
+		\captionsetup{justification=centering}
+		\begin{tikzpicture}[scale=1.0, transform shape,
+			hdr/.style={font=\footnotesize\bfseries, anchor=base},
+			idx/.style={font=\scriptsize\ttfamily\color{gray}, anchor=east},
+			probe/.style={-{Stealth[length=1.4mm, width=1.1mm]}, semithick, dashed}
+		]
+			\node[hdr] at (0.45, 3.16) {Hash Table};
+
+			% Vertical hash table (m = 7)
+			\foreach \i/\val/\bg in {0//white, 1/15/gray!8, 2/29/gray!18, 3//white, 4/22/gray!18, 5//white, 6//white} {
+				\fill[\bg] (0.00, 2.94-\i*0.42) rectangle (0.90, 2.52-\i*0.42);
+				\node[font=\small] at (0.45, 2.73-\i*0.42) {\val};
+				\node[idx] at (-0.10, 2.73-\i*0.42) {\i};
+			}
+			\foreach \i in {1,...,6} {
+				\draw[thin, black!55] (0.00, \i*0.42) -- (0.90, \i*0.42);
+			}
+			\draw[semithick] (0.00, 0.00) rectangle (0.90, 2.94);
+
+			% Key-dependent probe arrows from slot 1
+			\draw[probe] (0.92, 2.27) .. controls (1.32, 2.27) and (1.32, 1.89) .. (0.92, 1.89);
+			\node[font=\scriptsize, anchor=west] at (1.24, 2.08) {$+1$};
+
+			\draw[probe] (0.92, 2.35) .. controls (2.68, 2.35) and (2.68, 1.05) .. (0.92, 1.05);
+			\node[font=\scriptsize, anchor=west] at (2.26, 1.70) {$+3$};
+		\end{tikzpicture}
+		\captionof{figure}{Same initial slot, different step sizes}\label{fig:hash-double-hashing}
+	\end{minipage}
+\end{concept}
+
+\begin{gatetip}
+	\textbf{Comparison of Probing Techniques:}
+
+	\begin{center}
+		\renewcommand{\arraystretch}{1.4}
+		\begin{tabular}{lccc}
+			\toprule
+			\textbf{Property} & \textbf{Linear} & \textbf{Quadratic} & \textbf{Double Hashing} \\
+			\midrule
+			Probe Offset & $i$ & $c_1i+c_2i^2$ & $i\cdot h_2(k)$ \\
+			Distinct Probe Sequences & $m$ & $m$ & $\Theta(m^2)$ \\
+			Primary Clustering & Yes & No & No \\
+			Secondary Clustering & Yes & Yes & Greatly reduced \\
+			Visits All $m$ Slots & Always & Not guaranteed & If $\gcd(h_2(k),m)=1$ \\
+			Cache Locality & \textbf{Best} (sequential) & Moderate & Poor (scattered) \\
+			\bottomrule
+		\end{tabular}
+	\end{center}
+
+	\tcbline
+	\begin{itemize}
+		\item At low load factors, \textbf{Linear Probing is often fastest in practice due to CPU cache locality} and a single hash computation. 
+		
+		\item As load factor increases, Double Hashing outperforms both by avoiding clustering.
+	\end{itemize}
+\end{gatetip}
+
+\begin{gatetip}
+	\textbf{Deletion in Open Addressing:}
+
+	Deleting a key by marking its slot \texttt{EMPTY} can break existing probe chains, making later keys unreachable. Instead, mark the slot with a \texttt{DELETED} marker (\textbf{tombstone}):
+	\begin{itemize}
+		\item \textbf{Search:} Continue probing past \texttt{DELETED} slots; stop only when the key or an \texttt{EMPTY} slot is reached.
+		\item \textbf{Insertion:} Reuse the first \texttt{DELETED} slot encountered (if duplicates are disallowed, keep probing to ensure the key does not already exist).
+	\end{itemize}
+
+	\tcbline
+
+	\textbf{Example:} Insert $\{12,17,22\}$ with linear probing and $h(k)=k\bmod 5$ (all hash to slot $2$), then delete $17$.
+
+	\begin{center}
+		\captionsetup{justification=centering}
+		\begin{tikzpicture}[scale=1.05, transform shape,
+			idx/.style={font=\scriptsize\ttfamily\color{gray}},
+			lbl/.style={font=\scriptsize, align=center},
+			arrow/.style={-{Stealth[length=1.7mm, width=1.2mm]}, semithick},
+			probe/.style={-{Stealth[length=1.4mm, width=1.1mm]}, semithick, dashed}
+		]
+			% Before deletion
+			\foreach \i/\val/\bg in {0//white, 1//white, 2/12/gray!8, 3/17/gray!8, 4/22/gray!8} {
+				\fill[\bg] (\i*0.78, 0.00) rectangle (\i*0.78+0.78, 0.48);
+				\node[font=\small] at (\i*0.78+0.39, 0.24) {\val};
+				\node[idx] at (\i*0.78+0.39, -0.22) {\i};
+			}
+			\foreach \i in {1,...,4} {
+				\draw[thin, black!55] (\i*0.78, 0.00) -- (\i*0.78, 0.48);
+			}
+			\draw[semithick] (0.00, 0.00) rectangle (3.90, 0.48);
+			\node[lbl] at (1.95, -0.60) {Before deleting $17$};
+
+			% Transition arrow
+			\draw[arrow] (4.20, 0.24) -- (5.50, 0.24)
+				node[midway, above=2pt, lbl]{delete $17$};
+
+			% After deletion
+			\begin{scope}[xshift=5.80cm]
+				\foreach \i/\val/\bg in {0//white, 1//white, 2/12/gray!8, 3/\texttt{D}/gray!18, 4/22/gray!8} {
+					\fill[\bg] (\i*0.78, 0.00) rectangle (\i*0.78+0.78, 0.48);
+					\node[font=\small] at (\i*0.78+0.39, 0.24) {\val};
+					\node[idx] at (\i*0.78+0.39, -0.22) {\i};
+				}
+				\foreach \i in {1,...,4} {
+					\draw[thin, black!55] (\i*0.78, 0.00) -- (\i*0.78, 0.48);
+				}
+				\draw[semithick] (0.00, 0.00) rectangle (3.90, 0.48);
+				\node[lbl] at (1.95, -0.60) {After deleting $17$};
+
+				% Search path for 22 skipping tombstone D
+				\draw[probe] (1.95, 0.50) to[bend left=48] (2.71, 0.50);
+				\draw[probe] (2.75, 0.50) to[bend left=48] (3.51, 0.50);
+				\node[lbl] at (2.73, 0.90) {search $22$};
+			\end{scope}
+		\end{tikzpicture}
+		\captionof{figure}{Tombstone \texttt{D} keeps the probe chain intact so searching for $22$ continues past slot $3$}\label{fig:hash-tombstone}
+	\end{center}
+\end{gatetip}
+
+\begin{gatetip}
+	\textbf{Counting Linear Probing Insertion Orders:}
+
+	Given the final state of an initially empty hash table built with linear probing (no deletions), count the valid insertion orders via precedence constraints:
+	\begin{enumerate}
+		\item Compute the initial slot $h(k)$ for every key.
+		\item Keys sitting at their own initial slot have no prerequisites.
+		\item For any displaced key $k$, every key occupying an earlier slot along its probe path from $h(k)$ to its final slot must have been inserted before $k$.
+		\item Model these dependencies as a \textbf{Directed Acyclic Graph (DAG)} and count its valid topological orderings:
+	\end{enumerate}
+
+	\boxedformula{
+		\text{Valid Insertion Orders}
+		=\text{Number of Topological Orderings of the Precedence DAG}
+	}
+\end{gatetip}
+
+\begin{gateexample}{Counting Valid Linear Probing Insertion Orders}
+	\textbf{Problem:} Keys $\{11,13,14,20,25\}$ are inserted into an initially empty hash table of size $m=6$ using linear probing with $h(k)=k\bmod 6$. How many insertion orders produce the table below?
+
+	\begin{center}
+		\begin{tikzpicture}[scale=1.05, transform shape,
+			idx/.style={font=\scriptsize\ttfamily\color{gray}},
+			lbl/.style={font=\scriptsize, anchor=east}
+		]
+			\node[lbl] at (-0.18,  0.68) {Index};
+			\node[lbl] at (-0.18, -0.22) {$h(k)$};
+
+			\foreach \i/\val/\hk/\bg in {0//--/white, 1/13/1/white, 2/14/2/white, 3/20/2/gray!12, 4/25/1/gray!12, 5/11/5/white} {
+				\fill[\bg] (\i*0.80, 0.00) rectangle (\i*0.80+0.80, 0.48);
+				\node[font=\small] at (\i*0.80+0.40, 0.24) {\val};
+				\node[idx] at (\i*0.80+0.40,  0.68) {\i};
+				\node[idx] at (\i*0.80+0.40, -0.22) {\hk};
+			}
+			\foreach \i in {1,...,5} {
+				\draw[thin, black!55] (\i*0.80, 0.00) -- (\i*0.80, 0.48);
+			}
+			\draw[semithick] (0.00, 0.00) rectangle (4.80, 0.48);
+		\end{tikzpicture}
+	\end{center}
+
+	\tcbline
+
+	\textbf{Solution:}
+	\begin{enumerate}
+		\item \textbf{Precedence constraints:}
+		\begin{itemize}
+			\item $11,13,14$ sit at their initial slots (no prerequisites).
+			\item $20$ hashes to $2$ but sits at $3 \implies 14\to 20$.
+			\item $25$ hashes to $1$ but sits at $4 \implies 13,14,20$ must precede $25$ (reducing to $13\to 25$ and $20\to 25$, since $14\to 20\to 25$ already enforces $14$ before $25$).
+		\end{itemize}
+
+		\begin{center}
+			\captionsetup{justification=centering}
+			\begin{tikzpicture}[scale=1.05, transform shape,
+				nd/.style={draw, circle, minimum size=0.52cm, inner sep=1pt, font=\scriptsize\bfseries, semithick},
+				arrow/.style={-{Stealth[length=1.7mm, width=1.2mm]}, semithick},
+				lbl/.style={font=\scriptsize, text=black!75}
+			]
+				\node[nd]               (d13) at (0.00, 1.15) {13};
+				\node[nd]               (d14) at (0.00, 0.00) {14};
+				\node[nd, fill=gray!12] (d20) at (1.45, 0.00) {20};
+				\node[nd, fill=gray!12] (d25) at (2.90, 0.58) {25};
+				\node[nd]               (d11) at (4.50, 0.58) {11};
+
+				\draw[arrow] (d13)--(d25);
+				\draw[arrow] (d14)--(d20);
+				\draw[arrow] (d20)--(d25);
+
+				\draw[dashed, black!30] (3.70, -0.42) -- (3.70, 1.52);
+				\node[lbl, below=4pt of d11] {Independent};
+			\end{tikzpicture}
+			\captionof{figure}{Precedence DAG for the displaced keys (shaded)}\label{fig:linear-probing-dag}
+		\end{center}
+
+		\item \textbf{Count valid topological orderings:}
+		\begin{itemize}
+			\item Among $\{13,14,20,25\}$, key $25$ must come last and $14$ must precede $20$, leaving $3$ valid orders:
+			\[
+				(13,14,20,25),\qquad (14,13,20,25),\qquad (14,20,13,25)
+			\]
+			\item Independent key $11$ can be placed in any of the $5$ positions around these $4$ keys.
+		\end{itemize}
+	\end{enumerate}
+
+	\boxedformula{
+		\text{Valid Insertion Orders}
+		=\binom{3}{1}\times\binom{5}{1}
+		=3\times 5=\mathbf{15}
+	}
+\end{gateexample}
+
+% ---------------------------------------------------------------------
+\subsection{Expected Number of Probes}
+% ---------------------------------------------------------------------
+
+\begin{gatetip}
+	Average-case analysis of hashing uses the following assumptions:
+
+	\begin{itemize}
+		\item \textbf{Simple Uniform Hashing:} Each key is equally likely to hash to any of the $m$ slots, independently of other keys.
+		\item \textbf{Uniform Hashing (Open Addressing):} Each key is equally likely to have any of the $m!$ possible probe sequences.
+	\end{itemize}
+
+	These assumptions help express the expected search time in terms of the load factor $\alpha=n/m$.
+\end{gatetip}
+
+\begin{concept}{1. Separate Chaining}
+	Under Simple Uniform Hashing, the average chain length is $\alpha=n/m$.
+
+	\begin{itemize}
+		\item \textbf{Unsuccessful Search:} Checks all $\alpha$ elements in the chain plus the terminating \texttt{NULL} (or empty slot).
+		\item \textbf{Successful Search:} Checks roughly half of the preceding elements in the chain plus the matching key itself.
+	\end{itemize}
+
+	\boxedformula{\begin{aligned}
+		\mathbb{E}[\text{Unsuccessful Probes}]
+			&=1+\alpha\\[3pt]
+		\mathbb{E}[\text{Successful Probes}]
+			&=1+\frac{n-1}{2m}
+			\approx 1+\frac{\alpha}{2}
+	\end{aligned}}
+
+\end{concept}
+
+\begin{concept}{2. Open Addressing}
+	Under Uniform Hashing, with load factor $\alpha<1$, the expected number of probes is bounded by:
+
+	\boxedformula{\begin{aligned}
+		\mathbb{E}[\text{Unsuccessful Probes}]
+			&\leq\frac{1}{1-\alpha}\\[5pt]
+		\mathbb{E}[\text{Successful Probes}]
+			&\leq\frac{1}{\alpha}
+			\ln\!\left(\frac{1}{1-\alpha}\right)
+	\end{aligned}}
+
+	The expected number of probes for insertion into a table without deleted slots is bounded by the unsuccessful search expression.
+\end{concept}
+
+\begin{gatetip}
+	\textbf{Expected Probes Summary:}
+
+	\begin{center}
+		\renewcommand{\arraystretch}{1.75}
+		\begin{tabular}{lll}
+			\toprule
+			\textbf{Technique} & \textbf{Unsuccessful Search} & \textbf{Successful Search} \\
+			\midrule
+			Separate Chaining
+			& $1+\alpha$
+			& $1+\dfrac{\alpha}{2}$ \\[4pt]
+
+			Linear Probing
+			& $\approx\dfrac{1}{2}\!\left(1+\dfrac{1}{(1-\alpha)^2}\right)$
+			& $\approx\dfrac{1}{2}\!\left(1+\dfrac{1}{1-\alpha}\right)$ \\[4pt]
+
+			Quadratic Probing
+			& \textit{\footnotesize (Depends on probe sequence)}
+			& \textit{\footnotesize (Depends on probe sequence)} \\[4pt]
+
+			Double Hashing
+			& $\approx\dfrac{1}{1-\alpha}$
+			& $\approx\dfrac{1}{\alpha}\ln\!\left(\dfrac{1}{1-\alpha}\right)$ \\[8pt]
+
+			Uniform Hashing
+			& $\leq\dfrac{1}{1-\alpha}$
+			& $\leq\dfrac{1}{\alpha}\ln\!\left(\dfrac{1}{1-\alpha}\right)$ \\[6pt]
+			\bottomrule
+		\end{tabular}
+	\end{center}
+
+	{\small \textit{Note:} For Separate Chaining, unsuccessful search performs $\alpha$ key comparisons plus $1$ slot/\texttt{NULL} check. Linear Probing formulas are standard large-table approximations under uniform initial hashing, while well-chosen Double Hashing closely approaches Uniform Hashing.}
+\end{gatetip}
+
+\begin{gatetip}
+	\textbf{Expected Deletion Cost:}
+
+	To delete an \textbf{existing} key by value, the algorithm must first locate it and then remove it in $\mathcal{O}(1)$ extra work:
+
+	\boxedformula{
+		\mathbb{E}[\text{Deletion Cost (existing key)}]
+		=\mathbb{E}[\text{Successful Search Cost}]
+	}
+
+	{\small \textit{Note:} Attempting to delete a key that is \emph{not} in the table costs the same as an unsuccessful search.}
+\end{gatetip}
+\begin{gateexample}{Linear Probing vs.\ Uniform/Double Hashing}
+	\textbf{Problem:} Compare the expected unsuccessful probes for Linear Probing and Uniform/Double Hashing at $\alpha=0.5$ and $\alpha=0.9$.
+
+	\tcbline
+
+	\noindent
+	\begin{minipage}[t]{0.52\linewidth}
+		\vspace{0pt}
+		\textbf{Solution:}
+		\begin{itemize}[topsep=6pt]
+			\item \textbf{At $\alpha=0.5$:}
+			\[
+				\begin{aligned}
+					\text{Uniform/Double:} &\; \frac{1}{1-0.5}=\mathbf{2}\\[3pt]
+					\text{Linear Probing:} &\; \frac{1}{2}\!\left(1+\frac{1}{0.5^2}\right)=\mathbf{2.5}
+				\end{aligned}
+			\]
+			\item \textbf{At $\alpha=0.9$:}
+			\[
+				\begin{aligned}
+					\text{Uniform/Double:} &\; \frac{1}{1-0.9}=\mathbf{10}\\[3pt]
+					\text{Linear Probing:} &\; \frac{1}{2}\!\left(1+\frac{1}{0.1^2}\right)=\mathbf{50.5}
+				\end{aligned}
+			\]
+		\end{itemize}
+
+		{\small Linear Probing degrades sharply as $\alpha\to 1$ due to primary clustering.}
+	\end{minipage}%
+	\hfill
+	\begin{minipage}[t]{0.45\linewidth}
+		\centering
+		\captionsetup{justification=centering}
+		\begin{tikzpicture}[scale=1.1, transform shape,
+			axis/.style={-{Stealth[length=1.6mm, width=1.1mm]}, semithick},
+			ticklbl/.style={font=\scriptsize\ttfamily\color{gray}},
+			lbl/.style={font=\scriptsize}
+		]
+			% Axes (x = 4.2*alpha, y = 0.20*probes)
+			\draw[axis] (0, 0) -- (4.55, 0) node[right=2pt, lbl]{$\alpha$};
+			\draw[axis] (0, 0) -- (0, 3.05) node[above=1pt, lbl]{Probes};
+
+			% Vertical asymptote at alpha = 1
+			\draw[dashed, black!35] (4.20, 0) -- (4.20, 2.85);
+
+			% X ticks
+			\foreach \a/\x in {0.5/2.10, 0.9/3.78, 1/4.20} {
+				\draw[thin] (\x, 0) -- (\x, -0.08);
+				\node[ticklbl, below=2pt] at (\x, -0.06) {\a};
+			}
+
+			% Y ticks
+			\foreach \p/\y in {1/0.20, 5/1.00, 10/2.00} {
+				\draw[thin] (0, \y) -- (-0.08, \y);
+				\node[ticklbl, left=2pt] at (-0.06, \y) {\p};
+			}
+
+			% Curves
+			\draw[thick]
+				plot[domain=0:0.807, samples=45] ({4.2*\x}, {0.1*(1 + 1/((1-\x)*(1-\x)))});
+			\draw[thick, densely dashed, black!75]
+				plot[domain=0:0.928, samples=45] ({4.2*\x}, {0.2/(1-\x)});
+
+			% Reference point at alpha = 0.9 for Uniform/Double (10 probes)
+			\draw[dotted, black!50] (3.78, 0) -- (3.78, 2.00) -- (0, 2.00);
+			\fill (3.78, 2.00) circle (1.6pt);
+
+			% Clean top-left legend
+			\draw[thick] (0.25, 2.66) -- (0.75, 2.66);
+			\node[lbl, anchor=west] at (0.82, 2.66) {Linear Probing};
+			\draw[thick, densely dashed, black!75] (0.25, 2.34) -- (0.75, 2.34);
+			\node[lbl, anchor=west] at (0.82, 2.34) {Uniform / Double};
+		\end{tikzpicture}
+		\captionof{figure}{Unsuccessful probes vs.\ load factor $\alpha$}\label{fig:hash-probe-curves}
+	\end{minipage}
+\end{gateexample}
+
+% ---------------------------------------------------------------------
+\subsection{Probabilistic Analysis of Hashing}
+% ---------------------------------------------------------------------
+
+\begin{concept}
+	Assume $n$ distinct keys are hashed independently and uniformly into $m$ slots, so each key lands in any given slot with probability $1/m$. All formulas below apply to the \textbf{initial hash values}, prior to collision resolution.
+\end{concept}
+
+\begin{concept}{1. Expected Colliding Pairs}
+	There are $\binom{n}{2}$ distinct pairs of keys, and each pair hashes to the same slot with probability $1/m$. By linearity of expectation:
+
+	\boxedformula{
+		\mathbb{E}[\text{Colliding Pairs}]
+		=\frac{\binom{n}{2}}{m}
+		=\frac{n(n-1)}{2m}
+	}
+\end{concept}
+
+\begin{concept}{2. Expected Empty \& Occupied Slots}
+	The probability that a particular slot remains empty after hashing $n$ keys is
+
+	{\large \[
+		\Pr[\text{Slot is Empty}]
+		=\left(1-\frac{1}{m}\right)^n
+	\]}
+
+	Since there are $m$ slots,
+
+	\boxedformula{\begin{aligned}
+		\mathbb{E}[\text{Empty Slots}]
+			&=m\!\left(1-\frac{1}{m}\right)^n\\[4pt]
+		\mathbb{E}[\text{Occupied Slots}]
+			&=m\!\left[1-\left(1-\frac{1}{m}\right)^n\right]
+	\end{aligned}}
+
+	{\small \textit{Note:} Occupied slots count distinct initial hash indices (matching non-empty chains in Separate Chaining).}
+\end{concept}
+
+\begin{concept}{3. Expected Colliding Insertions}
+	The first key landing in each occupied slot causes no collision; every subsequent key hashing to an already occupied slot counts as a \textbf{colliding insertion}:
+
+	\boxedformula{
+		\mathbb{E}[\text{Colliding Insertions}]
+		=n-\mathbb{E}[\text{Occupied Slots}]
+		=n-m\!\left[1-\left(1-\frac{1}{m}\right)^n\right]
+	}
+\end{concept}
+
+\begin{gatetrap}
+	\textbf{Colliding Pairs vs.\ Colliding Insertions:}
+
+	When $r$ distinct keys hash to the same slot, these two quantities are \textbf{not} equal:
+
+	\boxedformula{
+		\text{Colliding Pairs}=\binom{r}{2}
+		\qquad\qquad
+		\text{Colliding Insertions}=r-1
+	}
+
+	\tcbline
+
+	\textbf{Example:} Suppose three keys $k_1, k_2, k_3$ are inserted in order and all hash to the same slot:
+	\begin{itemize}
+		\item \textbf{Colliding Pairs:} $\{k_1, k_2\},\, \{k_1, k_3\},\, \{k_2, k_3\} \implies \binom{3}{2} = \mathbf{3}$.
+		\item \textbf{Colliding Insertions:} $k_1$ lands in an empty slot (no collision); only $k_2$ and $k_3$ collide on insertion $\implies 3 - 1 = \mathbf{2}$.
+	\end{itemize}
+\end{gatetrap}
+
+\begin{concept}{4. Probability of No Collisions}
+	For all $n$ keys to land in distinct slots ($n \le m$), key $1$ has $m$ free slots, key $2$ has $m-1$, \dots, and key $n$ has $m-n+1$:
+
+\boxedformula{\begin{aligned}
+		\Pr[\text{No Collisions}]
+			&=\frac{m}{m}\cdot\frac{m-1}{m}\cdots\frac{m-n+1}{m}
+			=\frac{m!}{(m-n)!\,m^n}\\[4pt]
+		\Pr[\text{At Least One Collision}]
+			&=1-\Pr[\text{No Collisions}]
+	\end{aligned}}
+
+	If $n > m$, a collision is certain ($\Pr[\text{At Least One Collision}] = 1$) by the Pigeonhole Principle.
+\end{concept}
+
+\begin{gateexample}{Probability of a Collision}
+	\textbf{Problem:} Three distinct keys are hashed independently and uniformly into a table of size $m=5$. Find the probability of at least one collision.
+
+	\tcbline
+
+	\textbf{Solution:}
+	\[
+		\Pr[\text{No Collisions}]
+		=\frac{5}{5}\times\frac{4}{5}\times\frac{3}{5}
+		=\frac{12}{25}
+	\]
+
+	\boxedformula{
+		\Pr[\text{At Least One Collision}]
+		=1-\frac{12}{25}=\mathbf{\frac{13}{25}}
+	}
+\end{gateexample}
+
+% ---------------------------------------------------------------------
+\subsection{Rehashing (Dynamic Resizing)}
+% ---------------------------------------------------------------------
+
+\begin{concept}
+	As keys are inserted and $\alpha$ grows, chains lengthen and probe sequences slow down. \textbf{Rehashing} restores $\mathcal{O}(1)$ expected performance by migrating all keys into a larger table once $\alpha$ crosses a threshold (typically $\alpha\approx 1$ for Separate Chaining, $\alpha\approx 0.7$ for Open Addressing):
+
+	\begin{enumerate}
+		\item Allocate a new table of size $m'\approx 2m$ (often the next prime for division hashing).
+		\item Define a new hash function $h'$ for table size $m'$.
+		\item Recompute $h'(k)$ for every active key and insert it into the new table.
+		\item Discard the old table along with any tombstone markers.
+	\end{enumerate}
+
+	\tcbline
+
+	\textbf{Example:} Rehash $\{10,12,18\}$ from $m=5$ ($h(k)=k\bmod 5$) into $m'=11$ ($h'(k)=k\bmod 11$).
+
+	\begin{center}
+		\captionsetup{justification=centering}
+		\begin{tikzpicture}[scale=1.15, transform shape,
+			hdr/.style={font=\footnotesize\bfseries},
+			idx/.style={font=\scriptsize\ttfamily\color{gray}},
+			arrow/.style={-{Stealth[length=1.7mm, width=1.2mm]}, semithick, black!80}
+		]
+			% Old Table (m = 5, x from 1.74 to 4.64, y from 1.90 to 2.36)
+			\node[hdr] at (3.19, 2.86) {Old Table ($m=5,\; h(k)=k\bmod 5$)};
+			\foreach \i/\val/\bg in {0/10/gray!10, 1//white, 2/12/gray!10, 3/18/gray!10, 4//white} {
+				\fill[\bg] (1.74+\i*0.58, 1.90) rectangle (2.32+\i*0.58, 2.36);
+				\node[font=\small] at (2.03+\i*0.58, 2.13) {\val};
+				\node[idx]         at (2.03+\i*0.58, 2.52) {\i};
+			}
+			\foreach \i in {1,...,4} {
+				\draw[thin, black!55] (1.74+\i*0.58, 1.90) -- (1.74+\i*0.58, 2.36);
+			}
+			\draw[semithick] (1.74, 1.90) rectangle (4.64, 2.36);
+
+			% New Table (m' = 11, x from 0.00 to 6.38, y from 0.00 to 0.46)
+			\foreach \i/\val/\bg in {0//white, 1/12/gray!10, 2//white, 3//white, 4//white, 5//white, 6//white, 7/18/gray!10, 8//white, 9//white, 10/10/gray!10} {
+				\fill[\bg] (\i*0.58, 0.00) rectangle (0.58+\i*0.58, 0.46);
+				\node[font=\small] at (0.29+\i*0.58,  0.23) {\val};
+				\node[idx]         at (0.29+\i*0.58, -0.17) {\i};
+			}
+			\foreach \i in {1,...,10} {
+				\draw[thin, black!55] (\i*0.58, 0.00) -- (\i*0.58, 0.46);
+			}
+			\draw[semithick] (0.00, 0.00) rectangle (6.38, 0.46);
+			\node[hdr] at (3.19, -0.56) {New Table ($m'=11,\; h'(k)=k\bmod 11$)};
+
+			% Rehash mapping arrows (12: 2->1, 18: 3->7, 10: 0->10)
+			\draw[arrow] (3.19, 1.88) .. controls (3.19, 1.18) and (0.87, 1.18) .. (0.87, 0.48);
+			\draw[arrow] (3.77, 1.88) .. controls (3.77, 1.18) and (4.35, 1.18) .. (4.35, 0.48);
+			\draw[preaction={draw=white, line width=2.4pt}, arrow]
+				(2.03, 1.88) .. controls (2.03, 1.28) and (6.09, 1.48) .. (6.09, 0.48);
+		\end{tikzpicture}
+		\captionof{figure}{Rehashing recomputes every key's slot under $h'$ rather than copying indices directly}\label{fig:hash-rehashing}
+	\end{center}
+\end{concept}
+
+\begin{gatetip}
+	\textbf{Cost of Rehashing:}
+
+	\begin{itemize}
+		\item \textbf{Single Rehash:} Takes $\Theta(m+n)$ expected time to allocate the new table and reinsert all $n$ keys.
+		\item \textbf{Amortized Insertion:} Doubling the table size spreads each resize over $\Omega(n)$ insertions, preserving constant average cost:
+	\end{itemize}
+
+	\boxedformula{
+		\text{Single Rehash: } \Theta(m+n)
+		\qquad\qquad
+		\text{Amortized Insertion: } \mathcal{O}(1) \text{ expected}
+	}
+\end{gatetip}
+
+\end{document}
